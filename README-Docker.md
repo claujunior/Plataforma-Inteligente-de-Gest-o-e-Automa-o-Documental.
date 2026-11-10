@@ -1,6 +1,6 @@
 # Projeto completo no Docker Compose (teste local)
 
-O Compose executa Config Server, tres Eureka, Redis, PostgreSQL, Service Alpha, API Gateway e Prometheus. As imagens Java usam os Dockerfiles existentes, com Maven na construcao e Java 21 JRE na execucao.
+O `compose.yaml` executa Config Server, tres Eureka, Redis, PostgreSQL lider e follower, Service Alpha, API Gateway e Prometheus. Todos usam a rede padrao do projeto. As imagens Java usam os Dockerfiles existentes, com Maven na construcao e Java 21 JRE na execucao.
 
 ## Iniciar
 
@@ -11,9 +11,9 @@ cd C:\Users\claud\Downloads\distribuidos3
 .\iniciar-docker.cmd
 ```
 
-O script valida o Compose, constroi quatro imagens e executa up com --wait. As imagens discovery-2 e discovery-3 reutilizam a imagem construida por discovery-1. Nao e preciso executar Kubernetes.
+O script valida o Compose, constroi quatro imagens Java e prepara a replica. Na primeira vez, ele copia os dados do lider para o volume do follower e aguarda a replicacao. Nas proximas execucoes, reutiliza esse volume. As imagens discovery-2 e discovery-3 reutilizam a imagem construida por discovery-1.
 
-No Linux/VPS, os comandos equivalentes sao:
+Depois que o volume da replica estiver preparado, estes comandos tambem podem ser usados para reconstruir e subir o Compose:
 
 ```sh
 docker compose build config-server discovery-1 service-alpha api-gateway
@@ -31,6 +31,8 @@ Tres Eureka saudaveis (iniciam juntos)
         |
 Redis e PostgreSQL saudaveis (podem iniciar juntos)
         |
+PostgreSQL follower recebendo alteracoes do lider
+        |
 Service Alpha saudavel
         |
 Gateway saudavel (tambem aguarda o Redis)
@@ -38,7 +40,7 @@ Gateway saudavel (tambem aguarda o Redis)
 Prometheus
 ```
 
-depends_on com condition: service_healthy espera o healthcheck da dependencia. Nao ha dependencia circular entre os tres Eureka. As verificacoes Java consultam o Actuator readiness com curl, que ja existe na base Ubuntu do Eclipse Temurin.
+`depends_on` com `condition: service_healthy` espera o healthcheck da dependencia. O `iniciar-docker.cmd` aguarda a replicacao antes de iniciar Alpha e Gateway. As verificacoes Java consultam o Actuator readiness com curl.
 
 A readiness do Config Server verifica o repositorio Git; a do Alpha inclui banco; a do Gateway inclui Redis. Se a dependencia nao ficar saudavel, os dependentes nao iniciam. O script pode encerrar com erro ou exceder 600 segundos; os containers que ja iniciaram permanecem disponiveis para diagnostico.
 
@@ -53,6 +55,7 @@ Essa ordem vale para a inicializacao feita pelo Compose. O reinicio automatico p
 - Config Server: http://127.0.0.1:8888/service-alpha/default
 - Prometheus: http://127.0.0.1:30900/targets
 - PostgreSQL local: 127.0.0.1:5432, banco distribuidos3, usuario postgres, sem senha.
+- PostgreSQL follower: `postgres-follower:5432`, acessivel na rede do Compose.
 - Redis local: 127.0.0.1:6379.
 
 Alpha e Eureka 2/3 nao publicam portas no computador. Eles sao acessados pelo nome do servico na rede Docker. O Grafana que voce ja instalou pode continuar usando http://127.0.0.1:30900 como fonte Prometheus. Nao foi criada outra instancia de Grafana.
@@ -99,6 +102,7 @@ docker compose logs --tail 80 discovery-1
 docker compose logs --tail 80 service-alpha
 docker compose exec redis redis-cli ping
 docker compose exec postgres psql -U postgres -d distribuidos3 -c "SELECT current_database();"
+docker compose exec postgres psql -U postgres -d distribuidos3 -c "SELECT state, sync_state FROM pg_stat_replication;"
 docker compose stop
 ```
 
@@ -107,6 +111,8 @@ parar-docker.cmd executa compose stop para todos os servicos deste Compose. Ele 
 ## Dados
 
 O nome do projeto continua distribuidos3 e os volumes redis-data e postgres-data foram mantidos. Isso permite reutilizar os volumes do Compose anterior, sem altera-los para recriar o banco.
+
+O follower tem o volume `postgres-follower-data`. O script prepara uma copia apenas se o volume estiver vazio. Se houver arquivos de outro banco nesse volume, a inicializacao para e preserva os arquivos.
 
 Prometheus usa o novo volume prometheus-data, com retencao de 7 dias ou 4GB. Volumes do Kubernetes sao separados: esta mudanca nao copia os funcionarios nem o historico de metricas que estavam no cluster. Se houver dados importantes la, e necessario exportar e importar separadamente antes de abandonar esse ambiente.
 

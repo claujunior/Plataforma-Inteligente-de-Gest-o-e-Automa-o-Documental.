@@ -157,6 +157,36 @@ services:
       retries: 10
       start_period: 10s
 
+  postgres-follower:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - postgres-follower-data:/var/lib/postgresql/data
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        if [ ! -s /var/lib/postgresql/data/PG_VERSION ] || [ ! -f /var/lib/postgresql/data/standby.signal ]; then
+          echo 'Rode iniciar-docker.cmd para preparar a copia inicial.' >&2
+          exit 1
+        fi
+        exec /usr/local/bin/docker-entrypoint.sh postgres
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          psql -U postgres -d distribuidos3 -Atqc
+          "SELECT pg_is_in_recovery() AND EXISTS (SELECT 1 FROM pg_stat_wal_receiver WHERE status = 'streaming')"
+          | grep -qx t
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
   service-alpha:
     <<: *java-client
     build: ./service-alpha
@@ -246,4 +276,5 @@ configs:
 volumes:
   redis-data:
   postgres-data:
+  postgres-follower-data:
   prometheus-data:
