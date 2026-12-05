@@ -90,7 +90,8 @@ class RagFluxoTest {
 
         var prompt = ArgumentCaptor.forClass(Prompt.class);
         verify(chat).call(prompt.capture());
-        assertThat(prompt.getValue().getSystemMessage().getText()).contains("UFRN");
+        assertThat(prompt.getValue().getSystemMessage().getText())
+                .contains("Você é um assistente de contabilidade.", "Ao analisar planilhas", "cumprimento de uma regra");
         assertThat(prompt.getValue().getUserMessage().getText()).contains(pergunta, "IPE-7294");
     }
 

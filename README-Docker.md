@@ -1,6 +1,6 @@
 # Projeto completo no Docker Compose (teste local)
 
-O `compose.yaml` executa Config Server, tres Eureka, Redis, PostgreSQL lider e follower, Service Alpha, API Gateway e Prometheus. Todos usam a rede padrao do projeto. As imagens Java usam os Dockerfiles existentes, com Maven na construcao e Java 21 JRE na execucao.
+O `compose.yaml` executa Config Server, tres Eureka, Redis, PostgreSQL lider e follower, Service Alpha, API Gateway e Prometheus. O perfil `ai` inclui o AIservice. Todos usam a rede padrao do projeto. As imagens Java usam Maven na construcao e Java 21 JRE na execucao.
 
 ## Iniciar
 
@@ -11,16 +11,29 @@ cd C:\Users\claud\Downloads\distribuidos3
 .\iniciar-docker.cmd
 ```
 
-O script valida o Compose, constroi quatro imagens Java e prepara a replica. Na primeira vez, ele copia os dados do lider para o volume do follower e aguarda a replicacao. Nas proximas execucoes, reutiliza esse volume. As imagens discovery-2 e discovery-3 reutilizam a imagem construida por discovery-1.
+O script valida o Compose, constroi as imagens dos servicos habilitados e prepara a replica. Na primeira vez, ele copia os dados do lider para o volume do follower e aguarda a replicacao. Nas proximas execucoes, reutiliza esse volume. As imagens discovery-2 e discovery-3 reutilizam a imagem construida por discovery-1.
 
 Depois que o volume da replica estiver preparado, estes comandos tambem podem ser usados para reconstruir e subir o Compose:
 
 ```sh
-docker compose build config-server discovery-1 service-alpha api-gateway
+docker compose build
 docker compose up -d --no-build --wait --wait-timeout 600
 ```
 
 Este arquivo ainda esta configurado para desenvolvimento local. Antes de usar na VPS, ajuste autenticacao do banco e das APIs, HTTPS, backups e exposicao de portas. As portas publicadas estao limitadas a 127.0.0.1 e o banco continua sem senha, conforme o ambiente local anterior. Elas nao ficam automaticamente acessiveis pela internet.
+
+## Incluir o AIservice
+
+Crie um arquivo `.env` na raiz, ao lado de `compose.yaml`, e substitua o valor de exemplo pela sua chave da OpenAI.
+
+```dotenv
+COMPOSE_PROFILES=ai
+OPENAI_API_KEY=sua_chave_aqui
+```
+
+Execute `iniciar-docker.cmd` para subir o projeto com o AIservice. Se o projeto ja estiver rodando, `docker compose up -d --build --wait ai-service` atualiza o AIservice e aguarda sua inicializacao.
+
+O AIservice usa o Config Server e os tres Eureka pela rede do Compose. O MCP fica desativado. Use `http://127.0.0.1:8091/actuator/health/readiness` para verificar a inicializacao e a porta `8091` para acessar `/documentos` e `/perguntas`.
 
 ## Ordem e saude
 
@@ -89,7 +102,7 @@ Execute iniciar-docker.cmd novamente. Docker Compose compara a imagem construida
 Para uma reconstrucao sem cache:
 
 ```sh
-docker compose build --no-cache config-server discovery-1 service-alpha api-gateway
+docker compose build --no-cache
 docker compose up -d --no-build --wait --wait-timeout 600
 ```
 
@@ -103,7 +116,7 @@ docker compose logs --tail 80 service-alpha
 docker compose exec redis redis-cli ping
 docker compose exec postgres psql -U postgres -d distribuidos3 -c "SELECT current_database();"
 docker compose exec postgres psql -U postgres -d distribuidos3 -c "SELECT state, sync_state FROM pg_stat_replication;"
-docker compose stop
+docker compose --profile ai stop
 ```
 
 parar-docker.cmd executa compose stop para todos os servicos deste Compose. Ele nao fecha o Grafana instalado separadamente no Windows.

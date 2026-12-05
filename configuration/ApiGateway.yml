@@ -13,7 +13,7 @@ spring:
       server:
         webflux:
           httpclient:
-            response-timeout: 6s
+            response-timeout: 30s
 
           discovery:
             locator:

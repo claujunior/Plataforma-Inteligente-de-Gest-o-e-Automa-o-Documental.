@@ -14,7 +14,7 @@ if errorlevel 1 (
         exit /b 1
     )
 )
-"%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" stop
+"%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" --profile ai stop
 set "servicos_resultado=%errorlevel%"
 echo.
 if "%servicos_resultado%"=="0" echo Todos os servicos do Compose foram parados. Os volumes foram preservados.

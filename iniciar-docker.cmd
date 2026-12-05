@@ -23,8 +23,8 @@ if errorlevel 1 (
 "%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" config --quiet
 if errorlevel 1 goto falha
 
-echo Construindo as quatro imagens Java...
-"%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" build config-server discovery-1 service-alpha api-gateway
+echo Construindo as imagens Java dos servicos habilitados...
+"%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" build
 if errorlevel 1 goto falha
 
 echo Iniciando Config Server, Eureka, PostgreSQL e Redis...
@@ -35,7 +35,7 @@ echo Preparando a replica do PostgreSQL...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0docker\iniciar-replicacao.ps1" -DockerExe "%servicos_docker_exe%"
 if errorlevel 1 goto falha
 
-echo Iniciando Service Alpha, Gateway e Prometheus...
+echo Iniciando os demais servicos habilitados...
 "%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" up -d --no-build --wait --wait-timeout 600
 if errorlevel 1 goto falha
 

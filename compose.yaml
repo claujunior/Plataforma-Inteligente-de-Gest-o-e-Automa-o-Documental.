@@ -213,6 +213,35 @@ services:
       retries: 30
       start_period: 30s
 
+  ai-service:
+    profiles: [ai]
+    build: ./AIservice
+    image: distribuidos3-ai:compose
+    restart: unless-stopped
+    mem_limit: 768m
+    cpus: 1.0
+    stop_grace_period: 40s
+    depends_on:
+      <<: *discovery-ready
+      config-server:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8091:8091"
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      SPRING_AI_MCP_CLIENT_ENABLED: "false"
+      SPRING_APPLICATION_JSON: '{"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/","eureka.instance.hostname":"ai-service","eureka.instance.prefer-ip-address":false,"eureka.instance.instance-id":"ai-service:8091"}'
+      MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "4", "http://127.0.0.1:8091/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
   api-gateway:
     <<: *java-client
     build: ./ApiGateway
@@ -227,7 +256,26 @@ services:
     environment:
       APPLICATION_NAME: ApiGateway
       SPRING_CONFIG_LOCATION: file:/config/application.properties
-      SPRING_APPLICATION_JSON: '{"server.port":8080,"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/","eureka.instance.hostname":"api-gateway","eureka.instance.prefer-ip-address":false,"eureka.instance.instance-id":"ApiGateway:8080","spring.data.redis.host":"redis","spring.data.redis.port":6379}'
+      SPRING_APPLICATION_JSON: >-
+        {
+          "server.port": 8080,
+          "eureka.client.serviceUrl.defaultZone": "http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/",
+          "eureka.instance.hostname": "api-gateway",
+          "eureka.instance.prefer-ip-address": false,
+          "eureka.instance.instance-id": "ApiGateway:8080",
+          "spring.data.redis.host": "redis",
+          "spring.data.redis.port": 6379,
+          "spring.cloud.gateway.server.webflux.routes": [
+            {
+              "id": "aiservice-perguntas",
+              "uri": "lb://aiservice",
+              "order": -1,
+              "predicates": ["Path=/aiservice/perguntas", "Method=POST"],
+              "filters": ["StripPrefix=1"],
+              "metadata": {"response-timeout": 60000}
+            }
+          ]
+        }
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
       MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: "readinessState,redis"
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
