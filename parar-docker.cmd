@@ -14,6 +14,7 @@ if errorlevel 1 (
         exit /b 1
     )
 )
+echo Parando o projeto com o MCP Server...
 "%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" --profile ai stop
 set "servicos_resultado=%errorlevel%"
 echo.

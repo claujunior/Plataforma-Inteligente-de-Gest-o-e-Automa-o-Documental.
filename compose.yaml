@@ -27,12 +27,15 @@ services:
     stop_grace_period: 40s
     ports:
       - "127.0.0.1:8888:8888"
+    volumes:
+      - ./configuration:/config-repo:ro
     environment:
       SERVER_PORT: "8888"
+      SPRING_PROFILES_ACTIVE: native
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
       MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: "readinessState,configServer"
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health
-      SPRING_APPLICATION_JSON: '{"spring.cloud.config.server.health.repositories.alpha.name":"service-alpha"}'
+      SPRING_APPLICATION_JSON: '{"spring.cloud.config.server.native.search-locations":"file:/config-repo/","spring.cloud.config.server.health.repositories.alpha.name":"service-alpha"}'
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "4", "http://127.0.0.1:8888/actuator/health/readiness"]
@@ -197,6 +200,8 @@ services:
         condition: service_healthy
       postgres:
         condition: service_healthy
+      postgres-follower:
+        condition: service_healthy
     environment:
       APPLICATION_NAME: service-alpha
       SPRING_CONFIG_LOCATION: file:/config/application.properties
@@ -208,6 +213,32 @@ services:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "4", "http://127.0.0.1:8090/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  mcp-server:
+    build: ./mcp-server
+    image: distribuidos3-mcp:compose
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    stop_grace_period: 40s
+    depends_on:
+      <<: *discovery-ready
+      config-server:
+        condition: service_healthy
+      service-alpha:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_APPLICATION_JSON: '{"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/"}'
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "4", "http://127.0.0.1:8081/actuator/health/readiness"]
       interval: 10s
       timeout: 5s
       retries: 30
@@ -225,12 +256,14 @@ services:
       <<: *discovery-ready
       config-server:
         condition: service_healthy
+      mcp-server:
+        condition: service_healthy
     ports:
       - "127.0.0.1:8091:8091"
     environment:
       CONFIG_SERVER_URL: http://config-server:8888
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
-      SPRING_AI_MCP_CLIENT_ENABLED: "false"
+      MCP_ENABLED: "${MCP_ENABLED:-true}"
       SPRING_APPLICATION_JSON: '{"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/","eureka.instance.hostname":"ai-service","eureka.instance.prefer-ip-address":false,"eureka.instance.instance-id":"ai-service:8091"}'
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health

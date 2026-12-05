@@ -15,6 +15,9 @@ public class PerguntaService {
             Você é um assistente de contabilidade. Responda em português do Brasil
             e use o histórico para interpretar a pergunta e identificar os arquivos e períodos citados.
 
+            Use as ferramentas disponíveis para consultar o cadastro de funcionários. Cadastre, atualize ou exclua
+            registros quando o usuário solicitar a operação e fornecer os dados exigidos pela ferramenta.
+
             Ao analisar planilhas, use os dados disponíveis para conferir totais, conciliar valores e apontar
             divergências, duplicidades ou campos ausentes quando forem relevantes para o pedido. Indique o arquivo,
             a aba e as células ou linhas que sustentam cada achado, quando essas referências estiverem disponíveis.
@@ -33,12 +36,15 @@ public class PerguntaService {
     private static final String TEMPLATE_USUARIO = "{Pergunta}";
 
     private final ChatClient chatClient;
+    private final ClienteMcp clienteMcp;
     private final ChatMemory chatMemory;
     private final MessageChatMemoryAdvisor chatMemoryAdvisor;
     private final QuestionAnswerAdvisor questionAnswerAdvisor;
 
-    public PerguntaService(ChatClient.Builder chatClientBuilder, VectorStore vectorStore, ChatMemory chatMemory) {
+    public PerguntaService(ChatClient.Builder chatClientBuilder, VectorStore vectorStore, ChatMemory chatMemory,
+                           ClienteMcp clienteMcp) {
         this.chatMemory = chatMemory;
+        this.clienteMcp = clienteMcp;
         this.chatClient = chatClientBuilder.build();
         this.chatMemoryAdvisor = MessageChatMemoryAdvisor.builder(chatMemory).build();
         this.questionAnswerAdvisor = QuestionAnswerAdvisor.builder(vectorStore)
@@ -60,12 +66,13 @@ public class PerguntaService {
     }
 
     private String gerarResposta(String pergunta, String conversaId) {
-        return chatClient.prompt()
+        return clienteMcp.comFerramentas(ferramentas -> chatClient.prompt()
                 .advisors(chatMemoryAdvisor, questionAnswerAdvisor)
                 .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, conversaId))
                 .system(TEMPLATE_SISTEMA)
                 .user(userSpec -> userSpec.text(TEMPLATE_USUARIO).param("Pergunta", pergunta))
+                .tools((Object[]) ferramentas)
                 .call()
-                .content();
+                .content());
     }
 }

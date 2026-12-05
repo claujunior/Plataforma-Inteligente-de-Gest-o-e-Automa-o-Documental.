@@ -1,6 +1,6 @@
 package ufrn.bcc.service_alpha.Service;
 
-
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import jakarta.persistence.EntityManager;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
@@ -18,6 +18,9 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class FuncionarioService {
 
+    private static final String CIRCUITO_LEITURA = "funcionarios-leitura";
+    private static final String CIRCUITO_ESCRITA = "funcionarios-escrita";
+
     private final FuncionarioRepository funcionarioRepository;
     private final EntityManager entityManager;
 
@@ -26,16 +29,17 @@ public class FuncionarioService {
         this.entityManager = entityManager;
     }
 
+    @CircuitBreaker(name = CIRCUITO_LEITURA)
     public List<Funcionario> listar() {
         return funcionarioRepository.findAll(Sort.by("nome", "cpf"));
     }
 
+    @CircuitBreaker(name = CIRCUITO_LEITURA)
     public Funcionario buscar(String cpf) {
-        return funcionarioRepository.findById(cpf)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Funcionário não encontrado."));
+        return buscarPorCpf(cpf);
     }
 
+    @CircuitBreaker(name = CIRCUITO_ESCRITA)
     @Transactional
     public Funcionario cadastrar(CadastrarFuncionarioRequest request) {
         Funcionario funcionario = new Funcionario(
@@ -45,9 +49,10 @@ public class FuncionarioService {
         return funcionario;
     }
 
+    @CircuitBreaker(name = CIRCUITO_ESCRITA)
     @Transactional
     public Funcionario atualizar(String cpf, AtualizarFuncionarioRequest request) {
-        Funcionario funcionario = buscar(cpf);
+        Funcionario funcionario = buscarPorCpf(cpf);
         funcionario.setNome(request.nome());
         funcionario.setSalario(request.salario());
         funcionario.setNumeroTelefone(request.numeroTelefone());
@@ -55,8 +60,15 @@ public class FuncionarioService {
         return funcionario;
     }
 
+    @CircuitBreaker(name = CIRCUITO_ESCRITA)
     @Transactional
     public void excluir(String cpf) {
-        funcionarioRepository.delete(buscar(cpf));
+        funcionarioRepository.delete(buscarPorCpf(cpf));
+    }
+
+    private Funcionario buscarPorCpf(String cpf) {
+        return funcionarioRepository.findById(cpf)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Funcionário não encontrado."));
     }
 }

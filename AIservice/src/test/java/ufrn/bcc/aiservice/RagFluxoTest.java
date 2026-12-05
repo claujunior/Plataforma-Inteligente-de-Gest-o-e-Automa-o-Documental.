@@ -36,6 +36,7 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -44,6 +45,7 @@ import ufrn.bcc.aiservice.config.ChatMemoryConfig;
 import ufrn.bcc.aiservice.config.RagConfig;
 import ufrn.bcc.aiservice.controller.DocumentoController;
 import ufrn.bcc.aiservice.controller.PerguntaController;
+import ufrn.bcc.aiservice.service.ClienteMcp;
 import ufrn.bcc.aiservice.service.DocumentoService;
 import ufrn.bcc.aiservice.service.PerguntaService;
 
@@ -59,7 +61,8 @@ class RagFluxoTest {
 
     @BeforeEach
     void configurarMvc() {
-        perguntas = new PerguntaService(ChatClient.builder(chat), vectorStore, chatMemory);
+        var clienteMcp = new ClienteMcp(mock(LoadBalancerClient.class), false, "mcp-server", "/mcp");
+        perguntas = new PerguntaService(ChatClient.builder(chat), vectorStore, chatMemory, clienteMcp);
         mvc = MockMvcBuilders.standaloneSetup(new DocumentoController(documentos), new PerguntaController(perguntas))
                 .build();
     }

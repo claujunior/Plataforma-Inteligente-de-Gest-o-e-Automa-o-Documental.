@@ -4,11 +4,11 @@ Microserviço Spring Boot com Java 21, Maven, OpenAI, MCP Client e RAG sobre doc
 
 Defina a variável de ambiente `OPENAI_API_KEY` e execute `.\mvnw.cmd spring-boot:run` dentro da pasta do projeto. Após iniciar, acesse `http://localhost:8091/actuator/health`.
 
-Defina `MCP_ENABLED=true` para conectar ao MCP Server. A conexão usa `http://localhost:8081/mcp` por padrão. Ajuste `MCP_SERVER_URL` e `MCP_SERVER_ENDPOINT` conforme necessário.
+Com `MCP_ENABLED=true`, o AIservice busca `mcp-server` no Eureka e abre uma sessão Streamable HTTP com a instância escolhida para cada pergunta. As ferramentas descobertas ficam disponíveis para o modelo em `/perguntas`. Use `MCP_SERVER_SERVICE_ID` para trocar o nome do serviço e `MCP_SERVER_ENDPOINT` para trocar o caminho padrão `/mcp`. O perfil `ai` do Docker Compose habilita essa integração.
 
-O AIservice requer o Config Server, disponível por padrão em `http://localhost:8888`. O servidor carrega `configuration/AIservice.properties` do repositório Git configurado. Use `CONFIG_SERVER_URL` para apontar para outro servidor.
+O AIservice requer o Config Server, disponível por padrão em `http://localhost:8888`. No Docker Compose, o servidor carrega `configuration/AIservice.properties` da pasta local. Use `CONFIG_SERVER_URL` para apontar para outro servidor.
 
-Para habilitar o registro no Eureka, defina `EUREKA_ENABLED=true`. O cliente usa as portas locais `8761`, `8762` e `8763` por padrão. Use `EUREKA_URL` para fornecer outra lista de endereços, separados por vírgulas.
+O AIservice registra sua instância no Eureka e consulta o registro para descobrir serviços. Ao executar localmente, as URLs padrão usam as portas `8761`, `8762` e `8763`. O Docker Compose fornece os endereços do cluster na rede interna.
 
 ## Indexar um documento
 

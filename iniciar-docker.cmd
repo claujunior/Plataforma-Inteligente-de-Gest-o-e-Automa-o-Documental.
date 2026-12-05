@@ -35,13 +35,14 @@ echo Preparando a replica do PostgreSQL...
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0docker\iniciar-replicacao.ps1" -DockerExe "%servicos_docker_exe%"
 if errorlevel 1 goto falha
 
-echo Iniciando os demais servicos habilitados...
+echo Iniciando o projeto com o MCP Server...
 "%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" up -d --no-build --wait --wait-timeout 600
 if errorlevel 1 goto falha
 
 echo.
 echo Gateway: http://127.0.0.1:30080/service-alpha/teste
 echo Eureka: http://127.0.0.1:30761
+echo MCP Server: http://127.0.0.1:8081/mcp
 echo Prometheus: http://127.0.0.1:30900/targets
 echo Os dados do Compose foram preservados. Os dados do Kubernetes sao separados.
 pause

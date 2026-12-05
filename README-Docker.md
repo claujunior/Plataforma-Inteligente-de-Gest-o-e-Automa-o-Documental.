@@ -1,6 +1,6 @@
 # Projeto completo no Docker Compose (teste local)
 
-O `compose.yaml` executa Config Server, tres Eureka, Redis, PostgreSQL lider e follower, Service Alpha, API Gateway e Prometheus. O perfil `ai` inclui o AIservice. Todos usam a rede padrao do projeto. As imagens Java usam Maven na construcao e Java 21 JRE na execucao.
+O `compose.yaml` executa Config Server, tres Eureka, Redis, PostgreSQL lider e follower, Service Alpha, MCP Server, API Gateway e Prometheus. O perfil `ai` habilita o AIservice. Todos usam a rede padrao do projeto. As imagens Java usam Maven na construcao e Java 21 JRE na execucao.
 
 ## Iniciar
 
@@ -11,7 +11,7 @@ cd C:\Users\claud\Downloads\distribuidos3
 .\iniciar-docker.cmd
 ```
 
-O script valida o Compose, constroi as imagens dos servicos habilitados e prepara a replica. Na primeira vez, ele copia os dados do lider para o volume do follower e aguarda a replicacao. Nas proximas execucoes, reutiliza esse volume. As imagens discovery-2 e discovery-3 reutilizam a imagem construida por discovery-1.
+O script valida o Compose, constroi as imagens dos servicos habilitados e prepara a replica. Na primeira vez, ele copia os dados do lider para o volume do follower e aguarda a replicacao. Nas proximas execucoes, reutiliza esse volume. As imagens discovery-2 e discovery-3 reutilizam a imagem construida por discovery-1. O Config Server do Compose carrega os arquivos da pasta local `configuration`.
 
 Depois que o volume da replica estiver preparado, estes comandos tambem podem ser usados para reconstruir e subir o Compose:
 
@@ -33,7 +33,7 @@ OPENAI_API_KEY=sua_chave_aqui
 
 Execute `iniciar-docker.cmd` para subir o projeto com o AIservice. Se o projeto ja estiver rodando, `docker compose up -d --build --wait ai-service` atualiza o AIservice e aguarda sua inicializacao.
 
-O AIservice usa o Config Server e os tres Eureka pela rede do Compose. O MCP fica desativado. Use `http://127.0.0.1:8091/actuator/health/readiness` para verificar a inicializacao e a porta `8091` para acessar `/documentos` e `/perguntas`.
+O AIservice usa o Config Server e descobre `mcp-server` no Eureka. O MCP Server carrega `configuration/mcp-server.properties` pelo Config Server e usa o Eureka para descobrir `service-alpha` e chamar o CRUD de funcionarios. Use `http://127.0.0.1:8091/actuator/health/readiness` para verificar a inicializacao. As chamadas externas ao AIservice podem usar o Gateway na porta `30080`, por exemplo `POST /aiservice/perguntas`.
 
 ## Ordem e saude
 
@@ -47,15 +47,14 @@ Redis e PostgreSQL saudaveis (podem iniciar juntos)
 PostgreSQL follower recebendo alteracoes do lider
         |
 Service Alpha saudavel
+        |-- MCP Server saudavel --> AIservice (perfil ai)
         |
-Gateway saudavel (tambem aguarda o Redis)
-        |
-Prometheus
+        `-- Gateway saudavel (tambem aguarda o Redis) --> Prometheus
 ```
 
 `depends_on` com `condition: service_healthy` espera o healthcheck da dependencia. O `iniciar-docker.cmd` aguarda a replicacao antes de iniciar Alpha e Gateway. As verificacoes Java consultam o Actuator readiness com curl.
 
-A readiness do Config Server verifica o repositorio Git; a do Alpha inclui banco; a do Gateway inclui Redis. Se a dependencia nao ficar saudavel, os dependentes nao iniciam. O script pode encerrar com erro ou exceder 600 segundos; os containers que ja iniciaram permanecem disponiveis para diagnostico.
+A readiness do Config Server verifica a configuracao do Alpha; a do Alpha inclui banco; a do Gateway inclui Redis. Se a dependencia nao ficar saudavel, os dependentes nao iniciam. O script pode encerrar com erro ou exceder 600 segundos; os containers que ja iniciaram permanecem disponiveis para diagnostico.
 
 Essa ordem vale para a inicializacao feita pelo Compose. O reinicio automatico pelo Docker usa restart: unless-stopped e nao reexecuta todo esse fluxo de dependencia; as aplicacoes precisam continuar tratando falhas de conexao durante a execucao.
 
@@ -65,6 +64,7 @@ Essa ordem vale para a inicializacao feita pelo Compose. O reinicio automatico p
 - CRUD: http://127.0.0.1:30080/service-alpha/funcionarios
 - Refresh do Alpha: POST http://127.0.0.1:30080/service-alpha/actuator/refresh
 - Eureka 1: http://127.0.0.1:30761
+- MCP Server: http://127.0.0.1:8081/mcp
 - Config Server: http://127.0.0.1:8888/service-alpha/default
 - Prometheus: http://127.0.0.1:30900/targets
 - PostgreSQL local: 127.0.0.1:5432, banco distribuidos3, usuario postgres, sem senha.
@@ -85,7 +85,7 @@ Esse comando nao exclui PVCs. O Compose nao para nem altera o Kubernetes automat
 
 docker/application-container.properties e montado com o recurso configs do Compose em /config/application.properties. SPRING_CONFIG_LOCATION faz os clientes usarem esse arquivo em vez da importacao localhost embutida na imagem. APPLICATION_NAME define o nome de cada cliente. Os application.properties/yaml do codigo nao foram alterados.
 
-SPRING_APPLICATION_JSON no Compose fornece os enderecos internos do Eureka, Redis e PostgreSQL. Config Server continua lendo o Git remoto configurado, portanto o primeiro inicio e a atualizacao das configuracoes podem precisar de internet.
+SPRING_APPLICATION_JSON no Compose fornece os enderecos internos do Eureka, Redis e PostgreSQL. O perfil `native` do Config Server no Docker le a pasta `configuration` montada em modo somente leitura.
 
 As metricas do Gateway, Alpha e dos tres Eureka ficam em /actuator/prometheus. Alpha preserva refresh. Config Server continua fora da coleta.
 
@@ -119,9 +119,11 @@ docker compose exec postgres psql -U postgres -d distribuidos3 -c "SELECT state,
 docker compose --profile ai stop
 ```
 
-parar-docker.cmd executa compose stop para todos os servicos deste Compose. Ele nao fecha o Grafana instalado separadamente no Windows.
+`parar-docker.cmd` para os servicos do projeto, incluindo o MCP Server e o AIservice, e preserva os volumes.
 
 ## Dados
+
+Com o projeto iniciado, rode `service-alpha\scripts\popular-funcionarios.cmd` na raiz do repositorio para cadastrar 10 funcionarios ficticios pelo Gateway usando `curl.exe`. Ao repetir o comando, o script pula os cadastros que retornarem conflito.
 
 O nome do projeto continua distribuidos3 e os volumes redis-data e postgres-data foram mantidos. Isso permite reutilizar os volumes do Compose anterior, sem altera-los para recriar o banco.
 

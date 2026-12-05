@@ -59,7 +59,7 @@
 
         <dependency>
             <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-starter-mcp-client</artifactId>
+            <artifactId>spring-ai-mcp</artifactId>
         </dependency>
 
         <dependency>
