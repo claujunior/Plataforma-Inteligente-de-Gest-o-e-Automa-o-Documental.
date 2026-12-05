@@ -9,12 +9,14 @@
         <module name="config-server" />
         <module name="discovery-server" />
         <module name="service-alpha" />
+        <module name="AIservice" />
         <module name="ApiGateway" />
       </profile>
     </annotationProcessing>
   </component>
   <component name="JavacSettings">
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="AIservice" options="-parameters" />
       <module name="ApiGateway" options="-parameters" />
       <module name="config-server" options="-parameters" />
       <module name="discovery-server" options="-parameters" />
