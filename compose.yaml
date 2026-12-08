@@ -194,6 +194,7 @@ services:
     <<: *java-client
     build: ./service-alpha
     image: distribuidos3-alpha:compose
+    configs: []
     depends_on:
       <<: *discovery-ready
       config-server:
@@ -203,9 +204,8 @@ services:
       postgres-follower:
         condition: service_healthy
     environment:
-      APPLICATION_NAME: service-alpha
-      SPRING_CONFIG_LOCATION: file:/config/application.properties
-      SPRING_APPLICATION_JSON: '{"server.port":8090,"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/","eureka.instance.hostname":"service-alpha","eureka.instance.prefer-ip-address":false,"eureka.instance.instance-id":"service-alpha:8090","spring.datasource.url":"jdbc:postgresql://postgres:5432/distribuidos3","spring.datasource.username":"postgres","spring.datasource.password":""}'
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_APPLICATION_JSON: '{"server.port":8090,"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/","eureka.instance.prefer-ip-address":true,"eureka.instance.instance-id":"service-alpha:8090","spring.datasource.url":"jdbc:postgresql://postgres:5432/distribuidos3","spring.datasource.username":"postgres","spring.datasource.password":""}'
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
       MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: "readinessState,db"
       MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,refresh,prometheus"
@@ -264,9 +264,12 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       MCP_ENABLED: "${MCP_ENABLED:-true}"
-      SPRING_APPLICATION_JSON: '{"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/","eureka.instance.hostname":"ai-service","eureka.instance.prefer-ip-address":false,"eureka.instance.instance-id":"ai-service:8091"}'
+      MCP_SERVER_SERVICE_ID: "${MCP_SERVER_SERVICE_ID:-mcp-server}"
+      MCP_SERVER_ENDPOINT: "${MCP_SERVER_ENDPOINT:-/mcp}"
+      SPRING_APPLICATION_JSON: '{"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/","eureka.instance.prefer-ip-address":true,"eureka.instance.instance-id":"ai-service:8091"}'
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
-      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,prometheus"
+      MANAGEMENT_METRICS_TAGS_APPLICATION: AIservice
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "4", "http://127.0.0.1:8091/actuator/health/readiness"]
@@ -293,8 +296,7 @@ services:
         {
           "server.port": 8080,
           "eureka.client.serviceUrl.defaultZone": "http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/",
-          "eureka.instance.hostname": "api-gateway",
-          "eureka.instance.prefer-ip-address": false,
+          "eureka.instance.prefer-ip-address": true,
           "eureka.instance.instance-id": "ApiGateway:8080",
           "spring.data.redis.host": "redis",
           "spring.data.redis.port": 6379,

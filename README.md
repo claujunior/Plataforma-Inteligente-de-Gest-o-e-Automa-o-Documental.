@@ -28,7 +28,7 @@ flowchart TD
 
 ### Perguntas sobre funcionários
 
-Com a integração MCP habilitada, o AIservice usa o registro do Eureka para localizar o MCP Server, abre uma sessão por pergunta e disponibiliza as ferramentas ao modelo. O servidor MCP, por sua vez, localiza o Service Alpha e chama a mesma API REST usada pelos demais clientes. As regras de cadastro e a persistência ficam concentradas no Alpha.
+Com a integração MCP habilitada, o AIservice localiza o MCP Server no Eureka. O Spring AI abre uma sessão Streamable HTTP com a instância escolhida na inicialização e disponibiliza as ferramentas ao modelo. O servidor MCP localiza o Service Alpha no Eureka e chama a mesma API REST usada pelos demais clientes. As regras de cadastro e a persistência ficam concentradas no Alpha.
 
 | Ferramenta MCP | Operação no Service Alpha |
 | --- | --- |
@@ -47,11 +47,11 @@ O cadastro exige CPF, nome e salário e aceita telefone e e-mail. A atualizaçã
 | [AIservice](AIservice/) | Recebe arquivos e perguntas, recupera trechos, mantém o histórico e integra o modelo da OpenAI às ferramentas MCP. |
 | [mcp-server](mcp-server/) | Publica cinco ferramentas pelo Model Context Protocol, usando Streamable HTTP e Spring Cloud LoadBalancer. |
 | [service-alpha](service-alpha/) | Implementa o cadastro em Spring Data JPA, aplica migrações Flyway e direciona transações de leitura para a réplica e de escrita para o líder. |
-| [ApiGateway](ApiGateway/) | Encaminha requisições aos serviços registrados, aplica um limite de requisições compartilhado via Redis e configura novas tentativas para operações GET e circuit breaker. |
+| [ApiGateway](ApiGateway/) | Encaminha requisições aos serviços registrados, aplica um limite de requisições compartilhado via Redis e configura novas tentativas para operações GET. |
 | [discovery-server](discovery-server/) | Executa o registro de serviços Eureka. O Compose configura três instâncias para descoberta dos serviços por nome. |
 | [config-server](config-server/) | Distribui as configurações dos serviços. No Compose, o servidor lê os arquivos versionados em [configuration](configuration/). |
 
-O Service Alpha usa circuit breakers independentes para leitura e escrita. Uma falha de gravação pode abrir o circuito de escrita sem bloquear as consultas. O Prometheus coleta métricas do Gateway, do Alpha e das três instâncias Eureka.
+O Service Alpha usa circuit breakers independentes para leitura e escrita. Uma falha de gravação pode abrir o circuito de escrita sem bloquear as consultas. O Prometheus coleta métricas do Gateway, do Alpha, das três instâncias Eureka e do AIservice quando o perfil `ai` está ativo.
 
 ## Executar localmente no Windows
 
@@ -105,6 +105,28 @@ O upload retorna HTTP `201` com o nome do arquivo e a quantidade de trechos inde
 ```
 
 O script interrompe os contêineres e preserva os volumes do PostgreSQL, Redis e Prometheus.
+
+## Testar com Chaos Monkey
+
+Cada serviço Spring Boot configura o Chaos Monkey no próprio `application.properties`. Para iniciar um serviço local com esse perfil, use o Maven Wrapper na pasta do módulo ou adicione `chaos-monkey` aos perfis ativos no IDE. Mantenha os outros perfis exigidos pelo serviço, como `native` no Config Server e `server1` no primeiro Eureka.
+
+O comando abaixo inicia o Gateway local na porta `18080`. O Config Server deve estar disponível para fornecer as configurações do Gateway.
+
+```powershell
+Set-Location ApiGateway
+.\mvnw.cmd "-Dspring-boot.run.profiles=chaos-monkey" "-Dspring-boot.run.arguments=--server.address=127.0.0.1 --server.port=18080" spring-boot:run
+```
+
+A injeção começa desligada. Use o Actuator na porta de cada instância para ligar, consultar e desligar o cenário de teste.
+
+```powershell
+$chaos = 'http://127.0.0.1:18080/actuator/chaosmonkey'
+Invoke-RestMethod -Method Post "$chaos/enable"
+Invoke-RestMethod "$chaos/status"
+Invoke-RestMethod -Method Post "$chaos/disable"
+```
+
+Enquanto o cenário estiver ligado, o Chaos Monkey adiciona de 100 a 300 ms a cada quinta chamada elegível.
 
 ## Testes
 

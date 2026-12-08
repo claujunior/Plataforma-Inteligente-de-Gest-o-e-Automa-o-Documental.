@@ -17,9 +17,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.spec.McpSchema;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -34,9 +37,9 @@ import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -45,7 +48,6 @@ import ufrn.bcc.aiservice.config.ChatMemoryConfig;
 import ufrn.bcc.aiservice.config.RagConfig;
 import ufrn.bcc.aiservice.controller.DocumentoController;
 import ufrn.bcc.aiservice.controller.PerguntaController;
-import ufrn.bcc.aiservice.service.ClienteMcp;
 import ufrn.bcc.aiservice.service.DocumentoService;
 import ufrn.bcc.aiservice.service.PerguntaService;
 
@@ -61,8 +63,7 @@ class RagFluxoTest {
 
     @BeforeEach
     void configurarMvc() {
-        var clienteMcp = new ClienteMcp(mock(LoadBalancerClient.class), false, "mcp-server", "/mcp");
-        perguntas = new PerguntaService(ChatClient.builder(chat), vectorStore, chatMemory, clienteMcp);
+        perguntas = new PerguntaService(ChatClient.builder(chat), vectorStore, chatMemory, List.of());
         mvc = MockMvcBuilders.standaloneSetup(new DocumentoController(documentos), new PerguntaController(perguntas))
                 .build();
     }
@@ -186,6 +187,31 @@ class RagFluxoTest {
 
         assertThat(chatMemory.get(conversaId)).extracting(Message::getText)
                 .containsExactly("Pergunta anterior.", "Resposta anterior.");
+    }
+
+    @Test
+    void disponibilizaFerramentasDoClienteMcpInjetado() {
+        var clienteMcp = mock(McpSyncClient.class);
+        var ferramenta = McpSchema.Tool.builder()
+                .name("listar_funcionarios")
+                .description("Lista os funcionários cadastrados.")
+                .inputSchema(Map.of("type", "object"))
+                .build();
+        when(clienteMcp.listTools()).thenReturn(new McpSchema.ListToolsResult(List.of(ferramenta), null));
+        when(clienteMcp.getClientCapabilities()).thenReturn(McpSchema.ClientCapabilities.builder().build());
+        when(clienteMcp.getClientInfo()).thenReturn(new McpSchema.Implementation("ai-service", "1"));
+        when(embedding.embed(anyString())).thenReturn(new float[] {1, 0});
+        when(chat.getOptions()).thenReturn(ToolCallingChatOptions.builder().build());
+        when(chat.call(any(Prompt.class))).thenReturn(respostaSimulada("Resposta."));
+
+        var servico = new PerguntaService(ChatClient.builder(chat), vectorStore, chatMemory, List.of(clienteMcp));
+        servico.responder("Quem está cadastrado?", "conversa-teste");
+
+        var prompt = ArgumentCaptor.forClass(Prompt.class);
+        verify(chat).call(prompt.capture());
+        assertThat(prompt.getValue().getOptions()).isInstanceOfSatisfying(ToolCallingChatOptions.class,
+                opcoes -> assertThat(opcoes.getToolCallbacks()).singleElement().satisfies(callback ->
+                        assertThat(callback.getToolDefinition().name()).endsWith("listar_funcionarios")));
     }
 
     private String enviarPergunta(String json) throws Exception {

@@ -1,9 +1,13 @@
 package ufrn.bcc.aiservice.service;
 
+import java.util.List;
+
+import io.modelcontextprotocol.client.McpSyncClient;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
@@ -36,16 +40,16 @@ public class PerguntaService {
     private static final String TEMPLATE_USUARIO = "{Pergunta}";
 
     private final ChatClient chatClient;
-    private final ClienteMcp clienteMcp;
     private final ChatMemory chatMemory;
     private final MessageChatMemoryAdvisor chatMemoryAdvisor;
     private final QuestionAnswerAdvisor questionAnswerAdvisor;
 
     public PerguntaService(ChatClient.Builder chatClientBuilder, VectorStore vectorStore, ChatMemory chatMemory,
-                           ClienteMcp clienteMcp) {
+                           List<McpSyncClient> mcpClients) {
         this.chatMemory = chatMemory;
-        this.clienteMcp = clienteMcp;
-        this.chatClient = chatClientBuilder.build();
+        this.chatClient = chatClientBuilder
+                .defaultTools(SyncMcpToolCallbackProvider.builder().mcpClients(mcpClients).build())
+                .build();
         this.chatMemoryAdvisor = MessageChatMemoryAdvisor.builder(chatMemory).build();
         this.questionAnswerAdvisor = QuestionAnswerAdvisor.builder(vectorStore)
                 .searchRequest(SearchRequest.builder().topK(4).similarityThreshold(0.30).build())
@@ -66,13 +70,12 @@ public class PerguntaService {
     }
 
     private String gerarResposta(String pergunta, String conversaId) {
-        return clienteMcp.comFerramentas(ferramentas -> chatClient.prompt()
+        return chatClient.prompt()
                 .advisors(chatMemoryAdvisor, questionAnswerAdvisor)
                 .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, conversaId))
                 .system(TEMPLATE_SISTEMA)
                 .user(userSpec -> userSpec.text(TEMPLATE_USUARIO).param("Pergunta", pergunta))
-                .tools((Object[]) ferramentas)
                 .call()
-                .content());
+                .content();
     }
 }

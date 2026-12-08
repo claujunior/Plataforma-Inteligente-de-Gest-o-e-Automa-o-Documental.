@@ -1,6 +1,0 @@
-spring:
-  application:
-    name: ApiGateway
-
-  config:
-    import: "configserver:http://localhost:8888"

@@ -19,6 +19,13 @@ scrape_configs:
     static_configs:
       - targets: ["service-alpha:8090"]
 
+  - job_name: "AIservice"
+    metrics_path: "/actuator/prometheus"
+    dns_sd_configs:
+      - names: ["ai-service"]
+        type: A
+        port: 8091
+
   - job_name: "prometheus"
     static_configs:
       - targets: ["localhost:9090"]

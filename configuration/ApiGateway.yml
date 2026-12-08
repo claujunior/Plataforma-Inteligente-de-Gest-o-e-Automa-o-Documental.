@@ -5,10 +5,6 @@ spring:
       port: 6379
 
   cloud:
-    circuitbreaker:
-      resilience4j:
-        disable-time-limiter: true
-
     gateway:
       server:
         webflux:
@@ -40,10 +36,6 @@ spring:
                   factor: 2
                   basedOnPreviousValue: false
 
-            - name: CircuitBreaker
-              args:
-                name: alphacircuitbreaker
-
 server:
   port: 8080
 
@@ -57,12 +49,8 @@ eureka:
     serviceUrl:
       defaultZone: http://localhost:8761/eureka/,http://localhost:8762/eureka/,http://localhost:8763/eureka/
 
-resilience4j:
-  circuitbreaker:
-    instances:
-      alphacircuitbreaker:
-        slidingWindowType: COUNT_BASED
-        slidingWindowSize: 20
-        permittedNumberOfCallsInHalfOpenState: 5
-        failureRateThreshold: 50
-        waitDurationInOpenState: 15s
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus

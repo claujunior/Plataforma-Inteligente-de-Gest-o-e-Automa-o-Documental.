@@ -33,7 +33,7 @@ OPENAI_API_KEY=sua_chave_aqui
 
 Execute `iniciar-docker.cmd` para subir o projeto com o AIservice. Se o projeto ja estiver rodando, `docker compose up -d --build --wait ai-service` atualiza o AIservice e aguarda sua inicializacao.
 
-O AIservice usa o Config Server e descobre `mcp-server` no Eureka. O MCP Server carrega `configuration/mcp-server.properties` pelo Config Server e usa o Eureka para descobrir `service-alpha` e chamar o CRUD de funcionarios. Use `http://127.0.0.1:8091/actuator/health/readiness` para verificar a inicializacao. As chamadas externas ao AIservice podem usar o Gateway na porta `30080`, por exemplo `POST /aiservice/perguntas`.
+O AIservice usa o Config Server e descobre o IP e a porta do `mcp-server` no Eureka antes de abrir a sessao Streamable HTTP. O MCP Server carrega `configuration/mcp-server.properties` pelo Config Server e usa o Eureka para descobrir `service-alpha` e chamar o CRUD de funcionarios. Use `http://127.0.0.1:8091/actuator/health/readiness` para verificar a inicializacao. As chamadas externas ao AIservice podem usar o Gateway na porta `30080`, por exemplo `POST /aiservice/perguntas`.
 
 ## Ordem e saude
 
@@ -83,11 +83,11 @@ Esse comando nao exclui PVCs. O Compose nao para nem altera o Kubernetes automat
 
 ## Configuracao e metricas
 
-docker/application-container.properties e montado com o recurso configs do Compose em /config/application.properties. SPRING_CONFIG_LOCATION faz os clientes usarem esse arquivo em vez da importacao localhost embutida na imagem. APPLICATION_NAME define o nome de cada cliente. Os application.properties/yaml do codigo nao foram alterados.
+O Gateway e os servidores Eureka carregam `docker/application-container.properties` pelo Compose. O `service-alpha` carrega seu proprio `application.properties`, que define os limites de upload, e usa `CONFIG_SERVER_URL` para acessar o Config Server dentro do Docker.
 
 SPRING_APPLICATION_JSON no Compose fornece os enderecos internos do Eureka, Redis e PostgreSQL. O perfil `native` do Config Server no Docker le a pasta `configuration` montada em modo somente leitura.
 
-As metricas do Gateway, Alpha e dos tres Eureka ficam em /actuator/prometheus. Alpha preserva refresh. Config Server continua fora da coleta.
+As metricas do Gateway, Alpha e dos tres Eureka ficam em /actuator/prometheus. Com o perfil `ai` ativo, o Prometheus descobre o AIservice pelo DNS da rede Docker e coleta suas metricas no mesmo endpoint. Alpha preserva refresh. Config Server continua fora da coleta.
 
 Edite docker/prometheus.yml para mudar os alvos de coleta. Ele e montado em /etc/prometheus/prometheus.yml no Prometheus. Depois de alterar esse arquivo:
 
