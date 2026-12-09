@@ -1,6 +1,8 @@
 @echo off
 setlocal
 title Iniciar projeto com Docker Compose
+pushd "%~dp0" || exit /b 1
+set "servicos_resultado=1"
 set "servicos_docker_exe=docker"
 where docker >nul 2>&1
 if errorlevel 1 (
@@ -10,25 +12,29 @@ if errorlevel 1 (
         set "servicos_docker_exe=%ProgramFiles%\Docker\Docker\resources\bin\docker.exe"
     ) else (
         echo Docker nao encontrado. Instale ou abra o Docker Desktop.
-        pause
-        exit /b 1
+        goto encerrar
     )
 )
 "%servicos_docker_exe%" info >nul 2>&1
 if errorlevel 1 (
     echo Abra o Docker Desktop e aguarde o mecanismo Docker iniciar.
-    pause
-    exit /b 1
+    goto encerrar
 )
-"%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" config --quiet
+where curl.exe >nul 2>&1
+if errorlevel 1 (
+    echo curl.exe nao encontrado. Ele e necessario para conferir a rota do Alpha no Gateway.
+    goto encerrar
+)
+
+"%servicos_docker_exe%" compose -f compose.yaml config --quiet
 if errorlevel 1 goto falha
 
 echo Construindo as imagens Java dos servicos habilitados...
-"%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" build
+"%servicos_docker_exe%" compose -f compose.yaml build
 if errorlevel 1 goto falha
 
 echo Iniciando Config Server, Eureka, PostgreSQL e Redis...
-"%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" up -d --no-build --wait --wait-timeout 600 postgres redis
+"%servicos_docker_exe%" compose -f compose.yaml up -d --no-build --wait --wait-timeout 600 postgres redis
 if errorlevel 1 goto falha
 
 echo Preparando a replica do PostgreSQL...
@@ -36,23 +42,33 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0docker\iniciar-rep
 if errorlevel 1 goto falha
 
 echo Iniciando o projeto com o MCP Server...
-"%servicos_docker_exe%" compose --project-directory "%~dp0." -f "%~dp0compose.yaml" up -d --no-build --wait --wait-timeout 600
+"%servicos_docker_exe%" compose -f compose.yaml up -d --no-build --wait --wait-timeout 600
 if errorlevel 1 goto falha
 
+set "servicos_gateway_url=http://127.0.0.1:30080/service-alpha/teste"
+echo Aguardando o Gateway localizar o Service Alpha no Eureka...
+curl.exe --disable --fail --silent --output NUL --connect-timeout 2 --max-time 5 --retry 30 --retry-all-errors --retry-delay 2 --retry-max-time 100 "%servicos_gateway_url%"
+if errorlevel 1 (
+    echo O Service Alpha nao respondeu pelo Gateway em %servicos_gateway_url%.
+    goto falha
+)
+
 echo.
-echo Gateway: http://127.0.0.1:30080/service-alpha/teste
+echo Gateway: %servicos_gateway_url%
 echo Eureka: http://127.0.0.1:30761
 echo MCP Server: http://127.0.0.1:8081/mcp
 echo Prometheus: http://127.0.0.1:30900/targets
-echo Os dados do Compose foram preservados. Os dados do Kubernetes sao separados.
-pause
-exit /b 0
+echo Grafana: http://127.0.0.1:30300
+set "servicos_resultado=0"
+goto encerrar
 
 :falha
 echo.
-echo Falha ao construir ou iniciar o projeto. Etapas dependentes nao serao iniciadas.
+echo Falha ao preparar, iniciar ou verificar o projeto.
 echo Consulte: docker compose ps -a
 echo Consulte: docker compose logs --tail 80
-echo Nenhum volume foi excluido.
-pause
-exit /b 1
+
+:encerrar
+popd
+if /i not "%~1"=="--sem-pausa" pause
+exit /b %servicos_resultado%

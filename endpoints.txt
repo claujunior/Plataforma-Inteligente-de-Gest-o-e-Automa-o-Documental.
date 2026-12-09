@@ -1,0 +1,219 @@
+ENDPOINTS DO PROJETO
+
+PAINÉIS PARA ABRIR NO NAVEGADOR DESTE COMPUTADOR
+
+Eureka    http://127.0.0.1:30761/
+Grafana   http://127.0.0.1:30300/
+
+EUREKA
+
+Painel no Docker Compose     http://127.0.0.1:30761/
+Serviços registrados         GET http://127.0.0.1:30761/eureka/apps
+Painéis em execução local    http://127.0.0.1:8761/ | http://127.0.0.1:8762/ | http://127.0.0.1:8763/
+Dentro da rede Docker        http://discovery-1:8761/eureka/ | http://discovery-2:8762/eureka/ | http://discovery-3:8763/eureka/
+
+SERVICE ALPHA PELO GATEWAY
+
+GET    http://127.0.0.1:30080/service-alpha/teste                Testar a API
+GET    http://127.0.0.1:30080/service-alpha/funcionarios         Listar funcionários
+GET    http://127.0.0.1:30080/service-alpha/funcionarios/{cpf}   Buscar um funcionário
+POST   http://127.0.0.1:30080/service-alpha/funcionarios         Cadastrar um funcionário
+PUT    http://127.0.0.1:30080/service-alpha/funcionarios/{cpf}   Atualizar um funcionário
+DELETE http://127.0.0.1:30080/service-alpha/funcionarios/{cpf}   Excluir um funcionário
+
+Para listar no JMeter, use protocolo http, servidor 127.0.0.1, porta 30080,
+método GET e caminho /service-alpha/funcionarios. Deixe parâmetros e corpo vazios.
+Resposta esperada HTTP 200 com a lista em JSON, ou [] se o cadastro estiver vazio.
+
+No lugar de {cpf}, use os 11 dígitos do CPF. No POST, envie um JSON com cpf,
+nome e salario. No PUT, envie nome e salario. numeroTelefone e email são opcionais.
+
+Com o Gateway iniciado fora do Docker, use a porta 8080. Para chamar o Alpha
+diretamente em execução local, use http://127.0.0.1:8090 e retire o prefixo
+/service-alpha. O comando do README para o Alpha com Chaos Monkey usa a porta 18090.
+
+ASSISTENTE DE IA E MÁSCARA DE CPF
+
+POST http://127.0.0.1:30080/aiservice/documentos                  Indexar documento pelo Gateway
+POST http://127.0.0.1:30080/aiservice/perguntas                   Fazer pergunta pelo Gateway
+POST http://127.0.0.1:30080/service-alpha/aiservice/documentos    Indexar pelo Alpha
+POST http://127.0.0.1:30080/service-alpha/aiservice/perguntas     Fazer pergunta pelo Alpha
+POST http://127.0.0.1:30080/service-alpha/aiservice/cpf           Mascarar CPF pelo Alpha
+POST http://127.0.0.1:8091/documentos                            Indexar diretamente no serviço de IA
+POST http://127.0.0.1:8091/perguntas                             Fazer pergunta diretamente no serviço de IA
+
+No Docker, habilite o perfil ai para perguntas e documentos. Para documentos,
+use multipart/form-data com o arquivo no campo arquivo. Para perguntas, envie
+JSON com o campo pergunta e, se necessário, usuario ou conversaId. Para máscara
+de CPF, envie uma string como corpo com Content-Type application/json.
+
+SAÚDE, MÉTRICAS E INFRAESTRUTURA NO DOCKER
+
+GET  http://127.0.0.1:30080/actuator/health                          Saúde do Gateway
+GET  http://127.0.0.1:30080/actuator/prometheus                      Métricas do Gateway
+GET  http://127.0.0.1:30080/service-alpha/actuator/health            Saúde do Alpha
+GET  http://127.0.0.1:30080/service-alpha/actuator/prometheus        Métricas do Alpha
+POST http://127.0.0.1:30080/service-alpha/actuator/refresh           Atualizar configuração do Alpha
+GET  http://127.0.0.1:30761/actuator/health                          Saúde do Eureka 1
+GET  http://127.0.0.1:30761/actuator/prometheus                      Métricas do Eureka 1
+GET  http://127.0.0.1:8888/actuator/health                           Saúde do Config Server
+GET  http://127.0.0.1:8888/service-alpha/default                     Configuração do Alpha no Config Server
+     http://127.0.0.1:8081/mcp                                      Transporte Streamable HTTP do MCP
+GET  http://127.0.0.1:8081/actuator/health                           Saúde do MCP Server
+GET  http://127.0.0.1:8091/actuator/health                           Saúde da IA com perfil ai
+GET  http://127.0.0.1:8091/actuator/prometheus                       Métricas da IA com perfil ai
+GET  http://127.0.0.1:30900/targets                                 Alvos monitorados no Prometheus
+GET  http://127.0.0.1:30300/                                        Painel do Grafana
+GET  http://127.0.0.1:30300/api/health                              Saúde do Grafana
+
+No Compose, acrescente /readiness ou /liveness às rotas /actuator/health
+para consultar a prontidão ou a atividade de cada aplicação Spring.
+
+CHAOS MONKEY NO ALPHA LOCAL
+
+A porta 18090 é da instância local de teste. Com o Docker rodando, siga a seção
+"Testar com Chaos Monkey" do README.md para iniciar essa instância. Aguarde o
+Alpha responder em /actuator/chaosmonkey/status antes de chamar /enable.
+
+GET  http://127.0.0.1:18090/actuator/chaosmonkey                           Configuração atual
+GET  http://127.0.0.1:18090/actuator/chaosmonkey/status                    Consultar se está ativo
+POST http://127.0.0.1:18090/actuator/chaosmonkey/enable                    Ativar a injeção de falhas
+POST http://127.0.0.1:18090/actuator/chaosmonkey/disable                   Desativar a injeção de falhas
+GET  http://127.0.0.1:18090/actuator/chaosmonkey/watchers                  Consultar componentes monitorados
+POST http://127.0.0.1:18090/actuator/chaosmonkey/watchers                  Alterar componentes monitorados
+GET  http://127.0.0.1:18090/actuator/chaosmonkey/assaults                  Consultar os parâmetros de falha
+POST http://127.0.0.1:18090/actuator/chaosmonkey/assaults                  Alterar os parâmetros de falha
+POST http://127.0.0.1:18090/actuator/chaosmonkey/assaults/runtime/attack   Disparar as falhas de execução ativas
+
+A última chamada pode encerrar o processo do Alpha se a falha de encerramento
+estiver ativa. Para testar latência no JMeter, use GET http://127.0.0.1:18090/funcionarios.
+
+COMANDOS CURL NO POWERSHELL
+
+Copie o comando da operação que quer testar. Nos comandos com JSON, o texto
+antes do pipe (|) vai como corpo da requisição.
+
+Funcionários e teste do Alpha
+
+# Listar funcionários
+curl.exe -fsS http://127.0.0.1:30080/service-alpha/funcionarios
+
+# Testar a API
+curl.exe -fsS http://127.0.0.1:30080/service-alpha/teste
+
+# Use o CPF de um registro de teste. O exemplo abaixo usa 12345678909.
+$cpf = '12345678909'
+
+# Buscar por CPF
+curl.exe -fsS "http://127.0.0.1:30080/service-alpha/funcionarios/$cpf"
+
+# Cadastrar
+@{cpf=$cpf; nome='Funcionario de teste'; salario=2500.00} | ConvertTo-Json -Compress | curl.exe -i -sS --json '@-' http://127.0.0.1:30080/service-alpha/funcionarios
+
+# Atualizar
+@{nome='Funcionario de teste atualizado'; salario=2750.00} | ConvertTo-Json -Compress | curl.exe -i -sS -X PUT --json '@-' "http://127.0.0.1:30080/service-alpha/funcionarios/$cpf"
+
+# Excluir o registro de teste
+curl.exe -i -sS -X DELETE "http://127.0.0.1:30080/service-alpha/funcionarios/$cpf"
+
+# Listar pelo Gateway iniciado fora do Docker
+curl.exe -fsS http://127.0.0.1:8080/service-alpha/funcionarios
+
+# Listar diretamente no Alpha local
+curl.exe -fsS http://127.0.0.1:8090/funcionarios
+
+Assistente de IA e máscara de CPF
+
+# Troque pelo caminho de um documento no seu computador
+$arquivo = 'C:\caminho\documento.pdf'
+$pergunta = '{"pergunta":"Qual e o assunto do documento?"}'
+
+# Upload e pergunta pelo Gateway
+curl.exe -i -sS -F "arquivo=@$arquivo" http://127.0.0.1:30080/aiservice/documentos
+$pergunta | curl.exe -i -sS --json '@-' http://127.0.0.1:30080/aiservice/perguntas
+
+# Upload, pergunta e máscara de CPF pelo Alpha
+curl.exe -i -sS -F "arquivo=@$arquivo" http://127.0.0.1:30080/service-alpha/aiservice/documentos
+$pergunta | curl.exe -i -sS --json '@-' http://127.0.0.1:30080/service-alpha/aiservice/perguntas
+'"12345678909"' | curl.exe -i -sS --json '@-' http://127.0.0.1:30080/service-alpha/aiservice/cpf
+
+# Upload e pergunta diretamente no serviço de IA
+curl.exe -i -sS -F "arquivo=@$arquivo" http://127.0.0.1:8091/documentos
+$pergunta | curl.exe -i -sS --json '@-' http://127.0.0.1:8091/perguntas
+
+Eureka
+
+# Painel e lista de serviços registrados no Docker Compose
+curl.exe -fsS http://127.0.0.1:30761/
+curl.exe -fsS -H 'Accept: application/json' http://127.0.0.1:30761/eureka/apps
+
+# Painéis quando as três instâncias são iniciadas fora do Docker
+curl.exe -fsS http://127.0.0.1:8761/
+curl.exe -fsS http://127.0.0.1:8762/
+curl.exe -fsS http://127.0.0.1:8763/
+
+# Registro de cada instância a partir de um contêiner na rede do Compose
+curl -fsS -H 'Accept: application/json' http://discovery-1:8761/eureka/apps
+curl -fsS -H 'Accept: application/json' http://discovery-2:8762/eureka/apps
+curl -fsS -H 'Accept: application/json' http://discovery-3:8763/eureka/apps
+
+Saúde, métricas e infraestrutura
+
+# Gateway
+curl.exe -fsS http://127.0.0.1:30080/actuator/health
+curl.exe -fsS http://127.0.0.1:30080/actuator/prometheus
+
+# Alpha
+curl.exe -fsS http://127.0.0.1:30080/service-alpha/actuator/health
+curl.exe -fsS http://127.0.0.1:30080/service-alpha/actuator/prometheus
+curl.exe -i -sS -X POST http://127.0.0.1:30080/service-alpha/actuator/refresh
+
+# Eureka 1
+curl.exe -fsS http://127.0.0.1:30761/actuator/health
+curl.exe -fsS http://127.0.0.1:30761/actuator/prometheus
+
+# Config Server
+curl.exe -fsS http://127.0.0.1:8888/actuator/health
+curl.exe -fsS http://127.0.0.1:8888/service-alpha/default
+
+# MCP Server e negociação da sessão Streamable HTTP
+curl.exe -fsS http://127.0.0.1:8081/actuator/health
+'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"1.0"}}}' | curl.exe -i -sS -N --max-time 10 -H 'Accept: application/json, text/event-stream' --json '@-' http://127.0.0.1:8081/mcp
+
+Referência do MCP https://modelcontextprotocol.io/specification/2025-06-18/basic/transports
+
+# Serviço de IA com o perfil ai ativo
+curl.exe -fsS http://127.0.0.1:8091/actuator/health
+curl.exe -fsS http://127.0.0.1:8091/actuator/prometheus
+
+# Prontidão e atividade no Compose. Use o endereço /health do serviço desejado.
+$health = 'http://127.0.0.1:30080/service-alpha/actuator/health'
+curl.exe -i -sS "$health/readiness"
+curl.exe -i -sS "$health/liveness"
+
+# Prometheus e Grafana
+curl.exe -fsS http://127.0.0.1:30900/targets
+curl.exe -fsSL http://127.0.0.1:30300/
+curl.exe -fsS http://127.0.0.1:30300/api/health
+
+Chaos Monkey no Alpha local
+
+# Consultar configuração, estado, componentes e parâmetros
+curl.exe -fsS http://127.0.0.1:18090/actuator/chaosmonkey
+curl.exe -fsS http://127.0.0.1:18090/actuator/chaosmonkey/status
+curl.exe -fsS http://127.0.0.1:18090/actuator/chaosmonkey/watchers
+curl.exe -fsS http://127.0.0.1:18090/actuator/chaosmonkey/assaults
+
+# Ativar e desativar a injeção de falhas
+curl.exe -i -sS -X POST http://127.0.0.1:18090/actuator/chaosmonkey/enable
+curl.exe -i -sS -X POST http://127.0.0.1:18090/actuator/chaosmonkey/disable
+
+# Alterar componentes monitorados, frequência, latência e exceções
+'{"service":true,"restController":true}' | curl.exe -i -sS --json '@-' http://127.0.0.1:18090/actuator/chaosmonkey/watchers
+'{"level":2,"deterministic":true,"latencyActive":true,"latencyRangeStart":2000,"latencyRangeEnd":5000,"exceptionsActive":true}' | curl.exe -i -sS --json '@-' http://127.0.0.1:18090/actuator/chaosmonkey/assaults
+
+# Listar no Alpha com o perfil chaos-monkey
+curl.exe -sS -w '\nHTTP %{http_code} em %{time_total}s\n' http://127.0.0.1:18090/funcionarios
+
+# Disparar as falhas de execução ativas. Este comando pode encerrar o Alpha.
+curl.exe -i -sS -X POST http://127.0.0.1:18090/actuator/chaosmonkey/assaults/runtime/attack

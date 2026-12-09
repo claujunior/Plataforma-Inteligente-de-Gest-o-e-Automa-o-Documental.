@@ -14,9 +14,10 @@ import ufrn.bcc.service_alpha.Client.AiServiceClient;
 public class AiServiceClientConfig {
 
     @Bean
-    AiServiceClient aiServiceClient(RestClient.Builder builder) {
-
-        var restClient = builder.baseUrl("http://aiservice")
+    AiServiceClient aiServiceClient(RestClient.Builder builder, DeferringLoadBalancerInterceptor loadBalancer) {
+        var restClient = builder.clone()
+                .baseUrl("http://aiservice")
+                .requestInterceptor(loadBalancer)
                 .requestFactory(new JdkClientHttpRequestFactory())
                 .defaultStatusHandler(HttpStatusCode::isError, (requisicao, resposta) -> {
                 })

@@ -350,14 +350,46 @@ services:
       retries: 15
       start_period: 15s
 
+  grafana:
+    image: grafana/grafana:13.4.0
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:30300:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-admin}"
+    configs:
+      - source: grafana-prometheus
+        target: /etc/grafana/provisioning/datasources/prometheus.yml
+      - source: grafana-dashboards
+        target: /etc/grafana/provisioning/dashboards/distribuidos3.yml
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./docker/grafana/dashboards:/etc/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 15s
+
 configs:
   client-bootstrap:
     file: ./docker/application-container.properties
   prometheus-config:
     file: ./docker/prometheus.yml
+  grafana-prometheus:
+    file: ./docker/grafana/prometheus.yml
+  grafana-dashboards:
+    file: ./docker/grafana/dashboards.yml
 
 volumes:
   redis-data:
   postgres-data:
   postgres-follower-data:
   prometheus-data:
+  grafana-data:

@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.service.annotation.HttpExchange;
 import org.springframework.web.service.annotation.PostExchange;
 
-@HttpExchange(accept = MediaType.APPLICATION_JSON_VALUE)
+@HttpExchange
 public interface AiServiceClient {
 
     @PostExchange(url = "/perguntas", contentType = MediaType.APPLICATION_JSON_VALUE)

@@ -108,25 +108,38 @@ O script interrompe os contêineres e preserva os volumes do PostgreSQL, Redis e
 
 ## Testar com Chaos Monkey
 
-Cada serviço Spring Boot configura o Chaos Monkey no próprio `application.properties`. Para iniciar um serviço local com esse perfil, use o Maven Wrapper na pasta do módulo ou adicione `chaos-monkey` aos perfis ativos no IDE. Mantenha os outros perfis exigidos pelo serviço, como `native` no Config Server e `server1` no primeiro Eureka.
-
-O comando abaixo inicia o Gateway local na porta `18080`. O Config Server deve estar disponível para fornecer as configurações do Gateway.
+Com o Docker Compose já rodando e o Alpha do Docker saudável, inicie uma instância local do Alpha na porta `18090`. A instância de teste usa o Config Server e o PostgreSQL publicados pelo Compose. O registro no Eureka fica desativado para que o Gateway continue enviando tráfego ao Alpha do Docker.
 
 ```powershell
-Set-Location ApiGateway
-.\mvnw.cmd "-Dspring-boot.run.profiles=chaos-monkey" "-Dspring-boot.run.arguments=--server.address=127.0.0.1 --server.port=18080" spring-boot:run
+Set-Location service-alpha
+mvn -DskipTests package
+if ($LASTEXITCODE -eq 0) {
+    $chaosArgs = @(
+        '--spring.config.location=file:./src/main/resources/application.properties'
+        '--spring.profiles.active=chaos-monkey'
+        '--server.address=127.0.0.1'
+        '--server.port=18090'
+        '--CONFIG_SERVER_URL=http://127.0.0.1:8888'
+        '--eureka.client.enabled=false'
+        '--spring.flyway.enabled=false'
+        '--app.datasource.follower.jdbc-url=jdbc:postgresql://127.0.0.1:5432/distribuidos3'
+        '--management.endpoints.web.exposure.include=health,refresh,prometheus,chaosmonkey'
+    )
+    & "$env:JAVA_HOME\bin\java.exe" -jar target/service-alpha-0.0.1-SNAPSHOT.jar @chaosArgs
+}
 ```
 
-A injeção começa desligada. Use o Actuator na porta de cada instância para ligar, consultar e desligar o cenário de teste.
+Quando o Alpha terminar de iniciar, use `GET http://127.0.0.1:18090/funcionarios` no JMeter para testar as falhas. Com esse perfil, o Chaos Monkey começa ligado. A cada duas chamadas monitoradas em serviços e controladores REST, ele escolhe entre adicionar de 2 a 5 segundos de latência e lançar uma exceção. O Actuator permite consultar a configuração e ligar ou desligar o cenário.
 
 ```powershell
-$chaos = 'http://127.0.0.1:18080/actuator/chaosmonkey'
-Invoke-RestMethod -Method Post "$chaos/enable"
+$chaos = 'http://127.0.0.1:18090/actuator/chaosmonkey'
 Invoke-RestMethod "$chaos/status"
+Invoke-RestMethod "$chaos/assaults"
 Invoke-RestMethod -Method Post "$chaos/disable"
+Invoke-RestMethod -Method Post "$chaos/enable"
 ```
 
-Enquanto o cenário estiver ligado, o Chaos Monkey adiciona de 100 a 300 ms a cada quinta chamada elegível.
+O perfil também habilita os testes de CPU, memória e encerramento da aplicação, acionados pelo Actuator com `POST /actuator/chaosmonkey/assaults/runtime/attack`. Essas três ações são executadas na mesma chamada e podem encerrar o processo do Alpha.
 
 ## Testes
 

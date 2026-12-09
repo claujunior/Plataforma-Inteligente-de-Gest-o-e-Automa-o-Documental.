@@ -1,6 +1,6 @@
 # Projeto completo no Docker Compose (teste local)
 
-O `compose.yaml` executa Config Server, tres Eureka, Redis, PostgreSQL lider e follower, Service Alpha, MCP Server, API Gateway e Prometheus. O perfil `ai` habilita o AIservice. Todos usam a rede padrao do projeto. As imagens Java usam Maven na construcao e Java 21 JRE na execucao.
+O `compose.yaml` executa Config Server, tres Eureka, Redis, PostgreSQL lider e follower, Service Alpha, MCP Server, API Gateway, Prometheus e Grafana. O perfil `ai` habilita o AIservice. Todos usam a rede padrao do projeto. As imagens Java usam Maven na construcao e Java 21 JRE na execucao.
 
 ## Iniciar
 
@@ -11,7 +11,7 @@ cd C:\Users\claud\Downloads\distribuidos3
 .\iniciar-docker.cmd
 ```
 
-O script valida o Compose, constroi as imagens dos servicos habilitados e prepara a replica. Na primeira vez, ele copia os dados do lider para o volume do follower e aguarda a replicacao. Nas proximas execucoes, reutiliza esse volume. As imagens discovery-2 e discovery-3 reutilizam a imagem construida por discovery-1. O Config Server do Compose carrega os arquivos da pasta local `configuration`.
+O script valida o Compose, constroi as imagens dos servicos habilitados e prepara a replica. Na primeira vez, ele copia os dados do lider para o volume do follower e aguarda a replicacao. Nas proximas execucoes, reutiliza esse volume. As imagens discovery-2 e discovery-3 reutilizam a imagem construida por discovery-1. O Config Server do Compose carrega os arquivos da pasta local `configuration`. O script termina com sucesso depois que `/service-alpha/teste` responde pelo Gateway.
 
 Depois que o volume da replica estiver preparado, estes comandos tambem podem ser usados para reconstruir e subir o Compose:
 
@@ -49,7 +49,7 @@ PostgreSQL follower recebendo alteracoes do lider
 Service Alpha saudavel
         |-- MCP Server saudavel --> AIservice (perfil ai)
         |
-        `-- Gateway saudavel (tambem aguarda o Redis) --> Prometheus
+        `-- Gateway saudavel (tambem aguarda o Redis) --> Prometheus saudavel --> Grafana
 ```
 
 `depends_on` com `condition: service_healthy` espera o healthcheck da dependencia. O `iniciar-docker.cmd` aguarda a replicacao antes de iniciar Alpha e Gateway. As verificacoes Java consultam o Actuator readiness com curl.
@@ -67,11 +67,12 @@ Essa ordem vale para a inicializacao feita pelo Compose. O reinicio automatico p
 - MCP Server: http://127.0.0.1:8081/mcp
 - Config Server: http://127.0.0.1:8888/service-alpha/default
 - Prometheus: http://127.0.0.1:30900/targets
+- Grafana: http://127.0.0.1:30300
 - PostgreSQL local: 127.0.0.1:5432, banco distribuidos3, usuario postgres, sem senha.
 - PostgreSQL follower: `postgres-follower:5432`, acessivel na rede do Compose.
 - Redis local: 127.0.0.1:6379.
 
-Alpha e Eureka 2/3 nao publicam portas no computador. Eles sao acessados pelo nome do servico na rede Docker. O Grafana que voce ja instalou pode continuar usando http://127.0.0.1:30900 como fonte Prometheus. Nao foi criada outra instancia de Grafana.
+Alpha e Eureka 2/3 nao publicam portas no computador. Eles sao acessados pelo nome do servico na rede Docker.
 
 Se os recursos Kubernetes ainda estiverem ativos, pare-os antes para liberar as portas 30080, 30761 e 30900:
 
@@ -94,6 +95,14 @@ Edite docker/prometheus.yml para mudar os alvos de coleta. Ele e montado em /etc
 ```sh
 docker compose restart prometheus
 ```
+
+## Grafana
+
+O `iniciar-docker.cmd` sobe o Grafana junto com o projeto. Se o projeto ja estiver rodando, adicione o Grafana com `docker compose up -d --wait grafana`.
+
+Abra [Grafana](http://127.0.0.1:30300) e entre com o usuario `admin` e a senha inicial `admin`. Para definir outra senha inicial, configure `GRAFANA_ADMIN_PASSWORD` antes da primeira subida. O volume `grafana-data` guarda as contas e os paineis criados no Grafana.
+
+O painel **Métricas dos serviços** mostra disponibilidade da coleta, requisicoes HTTP, respostas 5xx e memoria heap. O Grafana consulta a fonte Prometheus em `http://prometheus:9090` pela rede do Compose. Os graficos de trafego aparecem conforme os servicos recebem requisicoes.
 
 ## Reconstruir e atualizar
 
@@ -120,6 +129,18 @@ docker compose --profile ai stop
 ```
 
 `parar-docker.cmd` para os servicos do projeto, incluindo o MCP Server e o AIservice, e preserva os volumes.
+
+Para rodar os scripts por outro comando, use `iniciar-docker.cmd --sem-pausa` e `parar-docker.cmd --sem-pausa`. Ambos retornam um codigo diferente de zero em caso de falha.
+
+## Testar o Alpha pelo Gateway
+
+Com o Compose iniciado, execute na raiz do repositorio:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\testar-alpha-gateway.ps1
+```
+
+O script usa `curl.exe` em `http://127.0.0.1:30080/service-alpha` para testar `/teste`, o CRUD de funcionarios, o Actuator e as duas rotas de IA do Alpha. Ele cadastra e remove um funcionario ficticio e confirma as alteracoes na replica. Na IA, o teste envia um documento ficticio para indexacao e uma pergunta ao modelo, usando o perfil `ai` e a chave configurada. Para rodar com o perfil padrao, acrescente `-SemIA`. Se o Gateway estiver em outro endereco, passe `-Gateway http://127.0.0.1:8080` com a porta em uso. O script retorna codigo `1` se algum cenario falhar.
 
 ## Dados
 
