@@ -1,8 +1,3 @@
-# Inicie o Vault neste terminal e deixe-o aberto:
-#   .\iniciar-vault.ps1 -Endereco 0.0.0.0:8200
-# Em outro terminal, cadastre a chave sem grava-la neste arquivo:
-#   .\iniciar-vault.ps1 -CadastrarApiKey
-# O segundo comando pedira o token do Vault e a nova OPENAI_API_KEY sem exibi-los.
 
 param(
     [string]$Endereco = '127.0.0.1:8200',

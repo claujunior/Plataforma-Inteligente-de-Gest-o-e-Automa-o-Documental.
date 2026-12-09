@@ -84,7 +84,6 @@ function Testar-CRUD {
         Testar-Rota POST /funcionarios 201 -Json @{ cpf = $cpf; nome = $nome; salario = 1234.56 }
         $criado = $true
 
-        # As leituras do Alpha usam o follower e podem chegar antes da replicacao.
         Testar-Rota GET $rota 200 -Tentativas 12 -Validar {
             param($corpo)
             $funcionario = ConvertFrom-Json -InputObject $corpo

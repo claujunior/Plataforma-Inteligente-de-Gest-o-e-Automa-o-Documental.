@@ -31,7 +31,6 @@ public class McpEurekaConfig {
 
     private ServiceInstance aguardarInstancia(LoadBalancerClient loadBalancer, String servico)
             throws InterruptedException {
-        // O servidor MCP pode ficar pronto antes de a instância aparecer no registro local do Eureka.
         long prazo = System.nanoTime() + Duration.ofSeconds(45).toNanos();
         do {
             var instancia = loadBalancer.choose(servico);

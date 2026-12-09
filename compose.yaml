@@ -147,7 +147,6 @@ services:
     environment:
       POSTGRES_DB: distribuidos3
       POSTGRES_USER: postgres
-      # Somente para desenvolvimento local. Nao usar trust em uma VPS.
       POSTGRES_HOST_AUTH_METHOD: trust
     ports:
       - "127.0.0.1:5432:5432"
@@ -205,10 +204,11 @@ services:
         condition: service_healthy
     environment:
       CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_PROFILES_ACTIVE: chaos-monkey
       SPRING_APPLICATION_JSON: '{"server.port":8090,"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/","eureka.instance.prefer-ip-address":true,"eureka.instance.instance-id":"service-alpha:8090","spring.datasource.url":"jdbc:postgresql://postgres:5432/distribuidos3","spring.datasource.username":"postgres","spring.datasource.password":""}'
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
       MANAGEMENT_ENDPOINT_HEALTH_GROUP_READINESS_INCLUDE: "readinessState,db"
-      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,refresh,prometheus"
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,refresh,prometheus,chaosmonkey"
       MANAGEMENT_METRICS_TAGS_APPLICATION: service-alpha
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0"
     healthcheck:
@@ -235,7 +235,7 @@ services:
       - "127.0.0.1:8081:8081"
     environment:
       CONFIG_SERVER_URL: http://config-server:8888
-      SPRING_APPLICATION_JSON: '{"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/"}'
+      SPRING_APPLICATION_JSON: '{"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/","eureka.instance.instance-id":"mcp-server:8081"}'
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0"
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--max-time", "4", "http://127.0.0.1:8081/actuator/health/readiness"]

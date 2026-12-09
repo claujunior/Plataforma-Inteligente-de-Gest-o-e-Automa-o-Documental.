@@ -20,7 +20,6 @@ public class LambdaServiceClientConfig {
         var restClient = builder.clone()
                 .baseUrl(iplambda)
                 .requestFactory(new JdkClientHttpRequestFactory())
-                // O Lambda devolve uma string JSON, decodificada antes do conversor de texto.
                 .configureMessageConverters(converters -> converters.registerDefaults()
                         .addCustomConverter(new JacksonJsonHttpMessageConverter()))
                 .build();

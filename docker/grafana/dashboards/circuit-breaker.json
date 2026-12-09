@@ -4,17 +4,22 @@
   "tags": ["service-alpha", "resilience4j"],
   "schemaVersion": 41,
   "timezone": "browser",
-  "time": { "from": "now-30m", "to": "now" },
-  "refresh": "15s",
+  "time": { "from": "now-10m", "to": "now" },
+  "refresh": "5s",
+  "timepicker": {
+    "refresh_intervals": ["5s", "10s", "30s", "1m", "5m"]
+  },
   "panels": [
     {
       "id": 1,
       "title": "Estado atual dos circuitos",
+      "description": "Fechado permite chamadas. Aberto rejeita chamadas. Semiaberto libera chamadas de teste para decidir se o circuito pode fechar.",
       "type": "stat",
-      "gridPos": { "x": 0, "y": 0, "w": 24, "h": 5 },
+      "gridPos": { "x": 0, "y": 0, "w": 16, "h": 5 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": {
+          "noValue": "Sem coleta",
           "mappings": [
             {
               "type": "value",
@@ -29,7 +34,10 @@
             }
           ]
         },
-        "overrides": []
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "funcionarios-leitura" }, "properties": [{ "id": "displayName", "value": "Leitura" }] },
+          { "matcher": { "id": "byName", "options": "funcionarios-escrita" }, "properties": [{ "id": "displayName", "value": "Escrita" }] }
+        ]
       },
       "options": {
         "reduceOptions": { "values": false, "calcs": ["lastNotNull"], "fields": "" },
@@ -49,15 +57,47 @@
       ]
     },
     {
+      "id": 5,
+      "title": "Bloqueios no último minuto",
+      "description": "Total estimado de chamadas rejeitadas pelos circuitos de leitura e escrita nos últimos 60 segundos.",
+      "type": "stat",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "noValue": "Sem coleta",
+          "color": { "mode": "thresholds" },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 1 }] }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "values": false, "calcs": ["lastNotNull"], "fields": "" },
+        "textMode": "value",
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "round(sum(increase(resilience4j_circuitbreaker_not_permitted_calls_total{job=\"AlphaService\"}[1m])))",
+          "instant": true,
+          "range": false
+        }
+      ]
+    },
+    {
       "id": 2,
       "title": "Histórico dos estados",
-      "description": "Estados observados pelo Prometheus a cada coleta.",
+      "description": "Abertura, recuperação e fechamento dos circuitos conforme as coletas do Prometheus a cada 2 segundos.",
       "type": "state-timeline",
       "gridPos": { "x": 0, "y": 5, "w": 24, "h": 7 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "palette-classic" },
+          "custom": { "spanNulls": false },
           "mappings": [
             {
               "type": "value",
@@ -72,7 +112,10 @@
             }
           ]
         },
-        "overrides": []
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "funcionarios-leitura" }, "properties": [{ "id": "displayName", "value": "Leitura" }] },
+          { "matcher": { "id": "byName", "options": "funcionarios-escrita" }, "properties": [{ "id": "displayName", "value": "Escrita" }] }
+        ]
       },
       "options": {
         "mergeValues": true,
@@ -86,6 +129,7 @@
           "refId": "A",
           "expr": "max by (name, instance) ((resilience4j_circuitbreaker_state{job=\"AlphaService\",state=\"closed\"}\n  or 2 * resilience4j_circuitbreaker_state{job=\"AlphaService\",state=\"half_open\"}\n  or 3 * resilience4j_circuitbreaker_state{job=\"AlphaService\",state=\"open\"}\n  or 4 * resilience4j_circuitbreaker_state{job=\"AlphaService\",state=\"forced_open\"}\n  or 5 * resilience4j_circuitbreaker_state{job=\"AlphaService\",state=\"disabled\"}\n  or 6 * resilience4j_circuitbreaker_state{job=\"AlphaService\",state=\"metrics_only\"}) > 0)",
           "legendFormat": "{{name}}",
+          "interval": "2s",
           "range": true
         }
       ]
@@ -93,33 +137,103 @@
     {
       "id": 3,
       "title": "Taxa de falhas",
-      "description": "Percentual de falhas na janela do circuito. A série aparece quando o Resilience4j tem chamadas suficientes para calcular a taxa.",
+      "description": "Percentual de falhas nas chamadas avaliadas. O limiar de abertura é 50%. A taxa fica disponível quando o circuito tem amostras suficientes.",
       "type": "timeseries",
       "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 }, "overrides": [] },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent", "min": 0, "max": 100,
+          "custom": { "lineWidth": 2, "thresholdsStyle": { "mode": "line" } },
+          "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 50 }] }
+        },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "funcionarios-leitura" }, "properties": [{ "id": "displayName", "value": "Leitura" }, { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }] },
+          { "matcher": { "id": "byName", "options": "funcionarios-escrita" }, "properties": [{ "id": "displayName", "value": "Escrita" }, { "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }] }
+        ]
+      },
       "targets": [
         {
           "refId": "A",
           "expr": "resilience4j_circuitbreaker_failure_rate{job=\"AlphaService\"} >= 0",
           "legendFormat": "{{name}}",
+          "interval": "2s",
           "range": true
         }
       ]
     },
     {
       "id": 4,
-      "title": "Chamadas bloqueadas nos últimos 5 minutos",
-      "description": "Total estimado de chamadas recusadas pelo circuito na janela de cinco minutos de cada ponto.",
+      "title": "Histórico de chamadas bloqueadas",
+      "description": "Cada ponto mostra quantas chamadas o circuito rejeitou nos últimos 30 segundos.",
       "type": "timeseries",
       "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
       "datasource": { "type": "prometheus", "uid": "prometheus" },
-      "fieldConfig": { "defaults": { "min": 0, "decimals": 0 }, "overrides": [] },
+      "fieldConfig": {
+        "defaults": { "min": 0, "decimals": 0, "custom": { "lineWidth": 2, "fillOpacity": 12 } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "funcionarios-leitura" }, "properties": [{ "id": "displayName", "value": "Leitura" }, { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }] },
+          { "matcher": { "id": "byName", "options": "funcionarios-escrita" }, "properties": [{ "id": "displayName", "value": "Escrita" }, { "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }] }
+        ]
+      },
       "targets": [
         {
           "refId": "A",
-          "expr": "increase(resilience4j_circuitbreaker_not_permitted_calls_total{job=\"AlphaService\"}[5m])",
+          "expr": "round(increase(resilience4j_circuitbreaker_not_permitted_calls_total{job=\"AlphaService\"}[30s]))",
           "legendFormat": "{{name}}",
+          "interval": "2s",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Chamadas na janela do circuito",
+      "description": "Chamadas que entraram no cálculo do circuito. A janela de leitura e escrita tem 20 chamadas. No estado semiaberto, o circuito permite até 5 chamadas de teste.",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 20, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "min": 0, "decimals": 0, "custom": { "lineWidth": 2 } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "funcionarios-leitura" }, "properties": [{ "id": "displayName", "value": "Leitura" }, { "id": "color", "value": { "mode": "fixed", "fixedColor": "blue" } }] },
+          { "matcher": { "id": "byName", "options": "funcionarios-escrita" }, "properties": [{ "id": "displayName", "value": "Escrita" }, { "id": "color", "value": { "mode": "fixed", "fixedColor": "purple" } }] }
+        ]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (name) (resilience4j_circuitbreaker_buffered_calls{job=\"AlphaService\"})",
+          "legendFormat": "{{name}}",
+          "interval": "2s",
+          "range": true
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Sucessos e falhas por segundo",
+      "description": "Resultados de chamadas avaliadas pelo Resilience4j. Volte ao painel de bloqueios para ver as chamadas rejeitadas antes de executar a operação.",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 20, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": { "min": 0, "decimals": 2, "custom": { "lineWidth": 2 } },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(resilience4j_circuitbreaker_calls_seconds_count{job=\"AlphaService\",kind=\"successful\"}[$__rate_interval])",
+          "legendFormat": "Sucesso · {{name}}",
+          "interval": "2s",
+          "range": true
+        },
+        {
+          "refId": "B",
+          "expr": "rate(resilience4j_circuitbreaker_calls_seconds_count{job=\"AlphaService\",kind=\"failed\"}[$__rate_interval])",
+          "legendFormat": "Falha · {{name}}",
+          "interval": "2s",
           "range": true
         }
       ]

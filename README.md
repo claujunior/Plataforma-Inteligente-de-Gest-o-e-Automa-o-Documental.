@@ -108,38 +108,23 @@ O script interrompe os contêineres e preserva os volumes do PostgreSQL, Redis e
 
 ## Testar com Chaos Monkey
 
-Com o Docker Compose já rodando e o Alpha do Docker saudável, inicie uma instância local do Alpha na porta `18090`. A instância de teste usa o Config Server e o PostgreSQL publicados pelo Compose. O registro no Eureka fica desativado para que o Gateway continue enviando tráfego ao Alpha do Docker.
+O Docker Compose inicia o Service Alpha com o perfil `chaos-monkey` e expõe o endpoint de controle pelo Gateway. Para iniciar o ambiente, execute `iniciar-docker.cmd` na raiz do projeto.
 
 ```powershell
-Set-Location service-alpha
-mvn -DskipTests package
-if ($LASTEXITCODE -eq 0) {
-    $chaosArgs = @(
-        '--spring.config.location=file:./src/main/resources/application.properties'
-        '--spring.profiles.active=chaos-monkey'
-        '--server.address=127.0.0.1'
-        '--server.port=18090'
-        '--CONFIG_SERVER_URL=http://127.0.0.1:8888'
-        '--eureka.client.enabled=false'
-        '--spring.flyway.enabled=false'
-        '--app.datasource.follower.jdbc-url=jdbc:postgresql://127.0.0.1:5432/distribuidos3'
-        '--management.endpoints.web.exposure.include=health,refresh,prometheus,chaosmonkey'
-    )
-    & "$env:JAVA_HOME\bin\java.exe" -jar target/service-alpha-0.0.1-SNAPSHOT.jar @chaosArgs
-}
+.\iniciar-docker.cmd
 ```
 
-Quando o Alpha terminar de iniciar, use `GET http://127.0.0.1:18090/funcionarios` no JMeter para testar as falhas. Com esse perfil, o Chaos Monkey começa ligado. A cada duas chamadas monitoradas em serviços e controladores REST, ele escolhe entre adicionar de 2 a 5 segundos de latência e lançar uma exceção. O Actuator permite consultar a configuração e ligar ou desligar o cenário.
+Quando o Gateway estiver pronto, use `GET http://127.0.0.1:30080/service-alpha/funcionarios` no JMeter. O Chaos Monkey começa ligado e, em cada chamada monitorada, escolhe entre adicionar 12 a 16 segundos de latência e lançar uma exceção. O atraso ultrapassa o limite de 10 segundos do Gateway e pode resultar em `HTTP 504`. O Gateway pode repetir requisições `GET` que recebam `5xx`. Consulte a configuração e ligue ou desligue a injeção pelo Actuator.
 
 ```powershell
-$chaos = 'http://127.0.0.1:18090/actuator/chaosmonkey'
+$chaos = 'http://127.0.0.1:30080/service-alpha/actuator/chaosmonkey'
 Invoke-RestMethod "$chaos/status"
 Invoke-RestMethod "$chaos/assaults"
 Invoke-RestMethod -Method Post "$chaos/disable"
 Invoke-RestMethod -Method Post "$chaos/enable"
 ```
 
-O perfil também habilita os testes de CPU, memória e encerramento da aplicação, acionados pelo Actuator com `POST /actuator/chaosmonkey/assaults/runtime/attack`. Essas três ações são executadas na mesma chamada e podem encerrar o processo do Alpha.
+O `POST /actuator/chaosmonkey/assaults/runtime/attack` dispara as falhas de execução habilitadas. Com o encerramento habilitado, o comando pode parar o Alpha.
 
 ## Testes
 

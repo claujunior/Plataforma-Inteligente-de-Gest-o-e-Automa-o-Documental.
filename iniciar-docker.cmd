@@ -45,16 +45,16 @@ echo Iniciando o projeto com o MCP Server...
 "%servicos_docker_exe%" compose -f compose.yaml up -d --no-build --wait --wait-timeout 600
 if errorlevel 1 goto falha
 
-set "servicos_gateway_url=http://127.0.0.1:30080/service-alpha/teste"
+set "servicos_gateway_url=http://127.0.0.1:30080/service-alpha"
 echo Aguardando o Gateway localizar o Service Alpha no Eureka...
-curl.exe --disable --fail --silent --output NUL --connect-timeout 2 --max-time 5 --retry 30 --retry-all-errors --retry-delay 2 --retry-max-time 100 "%servicos_gateway_url%"
+curl.exe --disable --fail --silent --output NUL --connect-timeout 2 --max-time 5 --retry 30 --retry-all-errors --retry-delay 2 --retry-max-time 100 "%servicos_gateway_url%/actuator/health/readiness"
 if errorlevel 1 (
     echo O Service Alpha nao respondeu pelo Gateway em %servicos_gateway_url%.
     goto falha
 )
 
 echo.
-echo Gateway: %servicos_gateway_url%
+echo Gateway: %servicos_gateway_url%/teste
 echo Eureka: http://127.0.0.1:30761
 echo MCP Server: http://127.0.0.1:8081/mcp
 echo Prometheus: http://127.0.0.1:30900/targets

@@ -104,6 +104,8 @@ Abra [Grafana](http://127.0.0.1:30300) e entre com o usuario `admin` e a senha i
 
 O painel **Métricas dos serviços** mostra disponibilidade da coleta, requisicoes HTTP, respostas 5xx e memoria heap. O Grafana consulta a fonte Prometheus em `http://prometheus:9090` pela rede do Compose. Os graficos de trafego aparecem conforme os servicos recebem requisicoes.
 
+O painel [Circuit Breaker do Service Alpha](http://127.0.0.1:30300/d/distribuidos3-circuit-breaker/circuit-breaker-do-service-alpha?from=now-10m&to=now&refresh=5s) se atualiza a cada 5 segundos, com coleta do Alpha a cada 2 segundos. A linha do tempo mostra os estados dos circuitos de leitura e escrita. Use a taxa de falhas e as chamadas bloqueadas para acompanhar a abertura durante um teste.
+
 ## Reconstruir e atualizar
 
 Execute iniciar-docker.cmd novamente. Docker Compose compara a imagem construida e recria os containers Java cuja imagem mudou, preservando volumes. As tags :compose sao separadas das imagens do Kubernetes.

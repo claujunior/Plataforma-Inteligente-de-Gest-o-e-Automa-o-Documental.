@@ -15,6 +15,8 @@ scrape_configs:
       - targets: ["api-gateway:8080"]
 
   - job_name: "AlphaService"
+    scrape_interval: 2s
+    scrape_timeout: 2s
     metrics_path: "/actuator/prometheus"
     static_configs:
       - targets: ["service-alpha:8090"]
