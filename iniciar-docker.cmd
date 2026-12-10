@@ -53,6 +53,19 @@ if errorlevel 1 (
     goto falha
 )
 
+set "servicos_ai_habilitado="
+for /F "delims=" %%S in ('""%servicos_docker_exe%" compose -f compose.yaml config --services"') do (
+    if "%%S"=="ai-service" set "servicos_ai_habilitado=1"
+)
+if defined servicos_ai_habilitado (
+    echo Aguardando o Service Alpha localizar o AIservice no Eureka...
+    call :aguardar_aiservice
+    if errorlevel 1 (
+        echo O AIservice nao respondeu pela rota do Service Alpha em %servicos_gateway_url%.
+        goto falha
+    )
+)
+
 echo.
 echo Gateway: %servicos_gateway_url%/teste
 echo Eureka: http://127.0.0.1:30761
@@ -72,3 +85,12 @@ echo Consulte: docker compose logs --tail 80
 popd
 if /i not "%~1"=="--sem-pausa" pause
 exit /b %servicos_resultado%
+
+:aguardar_aiservice
+rem Um arquivo vazio deve receber o 400 de /documentos no AIservice.
+for /L %%A in (1,1,40) do (
+    curl.exe --disable --silent --connect-timeout 2 --max-time 5 --form "arquivo=@NUL;filename=readiness.txt;type=text/plain" "%servicos_gateway_url%/aiservice/documentos" | findstr.exe /R /C:"\"status\":400,.*\"path\":\"/documentos\"" >nul
+    if not errorlevel 1 exit /b 0
+    if not %%A==40 powershell.exe -NoProfile -Command "Start-Sleep -Seconds 2"
+)
+exit /b 1

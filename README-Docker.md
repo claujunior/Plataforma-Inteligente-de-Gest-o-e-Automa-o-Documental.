@@ -11,7 +11,7 @@ cd C:\Users\claud\Downloads\distribuidos3
 .\iniciar-docker.cmd
 ```
 
-O script valida o Compose, constroi as imagens dos servicos habilitados e prepara a replica. Na primeira vez, ele copia os dados do lider para o volume do follower e aguarda a replicacao. Nas proximas execucoes, reutiliza esse volume. As imagens discovery-2 e discovery-3 reutilizam a imagem construida por discovery-1. O Config Server do Compose carrega os arquivos da pasta local `configuration`. O script termina com sucesso depois que `/service-alpha/teste` responde pelo Gateway.
+O script valida o Compose, constroi as imagens dos servicos habilitados e prepara a replica. Na primeira vez, ele copia os dados do lider para o volume do follower e aguarda a replicacao. Nas proximas execucoes, reutiliza esse volume. As imagens discovery-2 e discovery-3 reutilizam a imagem construida por discovery-1. O Config Server do Compose carrega os arquivos da pasta local `configuration`. O script verifica a prontidao do Service Alpha pelo Gateway. Com o perfil `ai`, tambem aguarda o Alpha conseguir encaminhar uma chamada ao AIservice.
 
 Depois que o volume da replica estiver preparado, estes comandos tambem podem ser usados para reconstruir e subir o Compose:
 
