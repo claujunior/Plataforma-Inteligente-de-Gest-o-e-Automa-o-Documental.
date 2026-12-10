@@ -70,8 +70,8 @@ para consultar a prontidão ou a atividade de cada aplicação Spring.
 
 CHAOS MONKEY NO ALPHA DO DOCKER VIA GATEWAY
 
-O Compose inicia o Alpha com o perfil chaos-monkey. Use o prefixo
-/service-alpha/actuator/chaosmonkey no Gateway da porta 30080.
+O Compose carrega o perfil chaos-monkey com a injeção de falhas desligada.
+Use /enable e /disable para controlar a injeção pelo Gateway da porta 30080.
 
 GET  http://127.0.0.1:30080/service-alpha/actuator/chaosmonkey                           Configuração atual
 GET  http://127.0.0.1:30080/service-alpha/actuator/chaosmonkey/status                    Consultar se está ativo
@@ -87,8 +87,8 @@ A última chamada pode encerrar o processo do Alpha se a falha de encerramento
 estiver ativa. No JMeter, use o plano teste-jmeter-gateway.jmx ou configure
 GET http://127.0.0.1:30080/service-alpha/funcionarios. O Gateway pode repetir GETs
 que recebam 5xx, então o JMeter registra o resultado final da requisição. O atraso
-configurado de 12 a 16 segundos pode aparecer como HTTP 504 no Gateway, cujo
-limite de resposta é de 10 segundos.
+configurado de 9 a 16 segundos pode resultar em HTTP 504 quando exceder o
+limite de resposta de 10 segundos do Gateway.
 
 COMANDOS CURL NO POWERSHELL
 

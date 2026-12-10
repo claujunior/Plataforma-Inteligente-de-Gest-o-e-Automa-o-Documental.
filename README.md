@@ -108,21 +108,22 @@ O script interrompe os contêineres e preserva os volumes do PostgreSQL, Redis e
 
 ## Testar com Chaos Monkey
 
-O Docker Compose inicia o Service Alpha com o perfil `chaos-monkey` e expõe o endpoint de controle pelo Gateway. Para iniciar o ambiente, execute `iniciar-docker.cmd` na raiz do projeto.
+O Docker Compose carrega o perfil `chaos-monkey` para disponibilizar os controles pelo Gateway. A injeção de falhas começa desligada. Para iniciar o ambiente, execute `iniciar-docker.cmd` na raiz do projeto.
 
 ```powershell
 .\iniciar-docker.cmd
 ```
 
-Quando o Gateway estiver pronto, use `GET http://127.0.0.1:30080/service-alpha/funcionarios` no JMeter. O Chaos Monkey começa ligado e, em cada chamada monitorada, escolhe entre adicionar 12 a 16 segundos de latência e lançar uma exceção. O atraso ultrapassa o limite de 10 segundos do Gateway e pode resultar em `HTTP 504`. O Gateway pode repetir requisições `GET` que recebam `5xx`. Consulte a configuração e ligue ou desligue a injeção pelo Actuator.
+Para simular falhas, ative a injeção pelo Actuator e use `GET http://127.0.0.1:30080/service-alpha/funcionarios` no JMeter. A configuração permite injetar latência de 9 a 16 segundos ou lançar uma exceção nas chamadas monitoradas. Se o atraso ultrapassar o limite de 10 segundos do Gateway, a resposta pode ser `HTTP 504`. O Gateway pode repetir requisições `GET` que recebam `5xx`.
 
 ```powershell
 $chaos = 'http://127.0.0.1:30080/service-alpha/actuator/chaosmonkey'
 Invoke-RestMethod "$chaos/status"
 Invoke-RestMethod "$chaos/assaults"
-Invoke-RestMethod -Method Post "$chaos/disable"
 Invoke-RestMethod -Method Post "$chaos/enable"
 ```
+
+Ao terminar o teste, desative a injeção com `Invoke-RestMethod -Method Post "$chaos/disable"`.
 
 O `POST /actuator/chaosmonkey/assaults/runtime/attack` dispara as falhas de execução habilitadas. Com o encerramento habilitado, o comando pode parar o Alpha.
 
