@@ -113,17 +113,32 @@ curl.exe -i -sS -X DELETE "http://127.0.0.1:30080/service-alpha/funcionarios/$cp
 
 Assistente de IA e máscara de CPF
 
-$arquivo = 'C:\caminho\documento.pdf'
-$pergunta = '{"pergunta":"Qual e o assunto do documento?"}'
+Indexar o Regimento Geral no RAG
 
-curl.exe -i -sS -F "arquivo=@$arquivo" http://127.0.0.1:30080/aiservice/documentos
+Com o AIservice rodando, execute estas duas linhas no PowerShell do Windows.
+O upload direto evita o limite de 10 segundos do Gateway para indexação.
+
+$arquivo = 'C:\Users\claud\Downloads\RegimentoGeral.pdf'
+curl.exe -i -sS -F "arquivo=@$arquivo;type=application/pdf" http://127.0.0.1:8091/documentos
+
+A resposta esperada é HTTP 201, com arquivo e chunks no JSON. O índice fica
+em memória. Se o AIservice reiniciar, envie o PDF novamente.
+
+Depois do HTTP 201, faça uma pergunta pelo Gateway com o ID de conversa 1.
+Use o mesmo conversaId nas próximas perguntas para continuar a conversa.
+
+$pergunta = '{"pergunta":"Qual o papel do reitor segundo o Regimento Geral?","conversaId":"1"}'
 $pergunta | curl.exe -i -sS --json '@-' http://127.0.0.1:30080/aiservice/perguntas
 
-curl.exe -i -sS -F "arquivo=@$arquivo" http://127.0.0.1:30080/service-alpha/aiservice/documentos
+Se preferir enviar pelo Gateway, defina $arquivo e escolha uma das rotas abaixo.
+
+curl.exe -i -sS -F "arquivo=@$arquivo;type=application/pdf" http://127.0.0.1:30080/aiservice/documentos
+curl.exe -i -sS -F "arquivo=@$arquivo;type=application/pdf" http://127.0.0.1:30080/service-alpha/aiservice/documentos
+
+Outras rotas de pergunta e máscara de CPF
+
 $pergunta | curl.exe -i -sS --json '@-' http://127.0.0.1:30080/service-alpha/aiservice/perguntas
 '"12345678909"' | curl.exe -i -sS --json '@-' http://127.0.0.1:30080/service-alpha/aiservice/cpf
-
-curl.exe -i -sS -F "arquivo=@$arquivo" http://127.0.0.1:8091/documentos
 $pergunta | curl.exe -i -sS --json '@-' http://127.0.0.1:8091/perguntas
 
 Eureka

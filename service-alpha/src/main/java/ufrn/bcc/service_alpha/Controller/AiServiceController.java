@@ -40,7 +40,7 @@ public class AiServiceController {
         this.limitePerguntas = rateLimiterRegistry.rateLimiter("aiservice-perguntas");
     }
 
-    @PostMapping(path = "/perguntas", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping("/perguntas")
     public ResponseEntity<byte[]> responder(@RequestBody PerguntaRequest pergunta) {
         if (!limitePerguntas.acquirePermission()) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,

@@ -28,7 +28,7 @@ flowchart TD
 
 ### Perguntas sobre funcionários
 
-Com a integração MCP habilitada, o AIservice localiza o MCP Server no Eureka. O Spring AI abre uma sessão Streamable HTTP com a instância escolhida na inicialização e disponibiliza as ferramentas ao modelo. O servidor MCP localiza o Service Alpha no Eureka e chama a mesma API REST usada pelos demais clientes. As regras de cadastro e a persistência ficam concentradas no Alpha.
+Com a integração MCP habilitada, o Spring AI abre uma sessão Streamable HTTP com o MCP Server no endereço configurado em `MCP_SERVER_URL` e disponibiliza as ferramentas ao modelo. O servidor MCP localiza o Service Alpha no Eureka e chama a mesma API REST usada pelos demais clientes. As regras de cadastro e a persistência ficam concentradas no Alpha.
 
 | Ferramenta MCP | Operação no Service Alpha |
 | --- | --- |

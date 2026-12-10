@@ -221,6 +221,9 @@ services:
   mcp-server:
     build: ./mcp-server
     image: distribuidos3-mcp:compose
+    networks:
+      default:
+        ipv4_address: 172.29.103.10
     restart: unless-stopped
     mem_limit: 512m
     cpus: 1.0
@@ -264,7 +267,7 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
       MCP_ENABLED: "${MCP_ENABLED:-true}"
-      MCP_SERVER_SERVICE_ID: "${MCP_SERVER_SERVICE_ID:-mcp-server}"
+      MCP_SERVER_URL: "${MCP_SERVER_URL:-http://172.29.103.10:8081}"
       MCP_SERVER_ENDPOINT: "${MCP_SERVER_ENDPOINT:-/mcp}"
       SPRING_APPLICATION_JSON: '{"eureka.client.serviceUrl.defaultZone":"http://discovery-1:8761/eureka/,http://discovery-2:8762/eureka/,http://discovery-3:8763/eureka/","eureka.instance.prefer-ip-address":true,"eureka.instance.instance-id":"ai-service:8091"}'
       MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
@@ -376,6 +379,13 @@ services:
       timeout: 5s
       retries: 15
       start_period: 15s
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.103.0/24
+          ip_range: 172.29.103.128/25
 
 configs:
   client-bootstrap:

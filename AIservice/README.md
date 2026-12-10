@@ -4,7 +4,7 @@ Microserviço Spring Boot com Java 21, Maven, OpenAI, MCP Client e RAG sobre doc
 
 Defina a variável de ambiente `OPENAI_API_KEY` e execute `.\mvnw.cmd spring-boot:run` dentro da pasta do projeto. Após iniciar, acesse `http://localhost:8091/actuator/health`.
 
-Com `MCP_ENABLED=true`, o AIservice usa o Spring Cloud LoadBalancer para buscar `mcp-server` no Eureka e abrir uma sessão Streamable HTTP com o IP e a porta registrados. O Spring AI mantém a sessão durante a execução da aplicação. O `PerguntaService` disponibiliza as ferramentas ao modelo em `/perguntas`. Use `MCP_SERVER_SERVICE_ID` para trocar o nome do serviço no Eureka e `MCP_SERVER_ENDPOINT` para trocar o caminho padrão `/mcp`.
+Com `MCP_ENABLED=true`, o AIservice abre uma sessão Streamable HTTP no endereço configurado em `MCP_SERVER_URL`. O padrão é `http://127.0.0.1:8081` na execução local e `http://172.29.103.10:8081` no Docker Compose. Use `MCP_SERVER_ENDPOINT` para trocar o caminho padrão `/mcp`. O Spring AI mantém a sessão durante a execução da aplicação, e o `PerguntaService` disponibiliza as ferramentas ao modelo em `/perguntas`.
 
 O AIservice requer o Config Server, disponível por padrão em `http://localhost:8888`. No Docker Compose, o servidor carrega `configuration/AIservice.properties` da pasta local. Use `CONFIG_SERVER_URL` para apontar para outro servidor.
 

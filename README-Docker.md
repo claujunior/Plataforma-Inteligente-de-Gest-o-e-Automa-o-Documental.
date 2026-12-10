@@ -33,7 +33,7 @@ OPENAI_API_KEY=sua_chave_aqui
 
 Execute `iniciar-docker.cmd` para subir o projeto com o AIservice. Se o projeto ja estiver rodando, `docker compose up -d --build --wait ai-service` atualiza o AIservice e aguarda sua inicializacao.
 
-O AIservice usa o Config Server e descobre o IP e a porta do `mcp-server` no Eureka antes de abrir a sessao Streamable HTTP. O MCP Server carrega `configuration/mcp-server.properties` pelo Config Server e usa o Eureka para descobrir `service-alpha` e chamar o CRUD de funcionarios. Use `http://127.0.0.1:8091/actuator/health/readiness` para verificar a inicializacao. As chamadas externas ao AIservice podem usar o Gateway na porta `30080`, por exemplo `POST /aiservice/perguntas`.
+O AIservice usa o Config Server e abre a sessao Streamable HTTP em `http://172.29.103.10:8081/mcp`. O Compose reserva esse IP para o `mcp-server` na rede do projeto. Use `MCP_SERVER_URL` para definir outro endereco base. Se a rede do projeto ja existir com a configuracao anterior, recrie-a com `docker compose --profile ai down` e depois suba o projeto novamente. O MCP Server carrega `configuration/mcp-server.properties` pelo Config Server e usa o Eureka para descobrir `service-alpha` e chamar o CRUD de funcionarios. Use `http://127.0.0.1:8091/actuator/health/readiness` para verificar a inicializacao. As chamadas externas ao AIservice podem usar o Gateway na porta `30080`, por exemplo `POST /aiservice/perguntas`.
 
 ## Ordem e saude
 

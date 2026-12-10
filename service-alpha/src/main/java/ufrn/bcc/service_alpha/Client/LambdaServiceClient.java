@@ -8,6 +8,6 @@ import org.springframework.web.service.annotation.PostExchange;
 @HttpExchange
 public interface LambdaServiceClient {
 
-    @PostExchange(contentType = MediaType.TEXT_PLAIN_VALUE + ";charset=UTF-8")
+    @PostExchange(contentType = MediaType.TEXT_PLAIN_VALUE)
     String mascararCpf(@RequestBody String texto);
 }
